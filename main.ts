@@ -1,12 +1,11 @@
-// Turnwater — every road is a river asleep. An open world valley of six
-// landmarks ruled by one verb: turn the Great Wheel to flood or drain
-// the roads, raft or walk the crossing your choice made, and plant the
-// Seedheart at the Stone Shrine before Bram turns the wheel back.
-// The forecast panel is priced by a route solver over the same terrain
-// the player crosses; the map is drawn from the same world data.
-// This program copies game/ and screenshots/ to /output and writes
-// /output/dossier.json with the vendored library. Serve locally with
-// `node serve.ts`; outside the grader MAKEFUN_OUTPUT_DIR stands in.
+// Turnwater — every road is a river asleep. Twelve valleys, three tides,
+// six landmarks each, every run proven zero-loss solvable by a headless
+// route solver over the same graph the wheel forecast prices. Flood and
+// raft fast while Mill and Market go under, drain and walk safe, detour
+// via the sluice, lock the sluice, or hold the wheel against Bram.
+// Screens: cover forecast, watershed atlas, riverman's codex, dawn
+// ledger with run telemetry. This program copies game/ and screenshots/
+// to /output and writes /output/dossier.json with the vendored library.
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';
