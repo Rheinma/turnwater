@@ -1,8 +1,8 @@
 # TURNWATER
 
-![License: MIT](https://img.shields.io/badge/license-MIT-green)
-![make.fun open world](https://img.shields.io/badge/make.fun-open%20world-blue)
-![Static, offline](https://img.shields.io/badge/static-offline-orange)
+[![make.fun · best-open-world-game-20261224-0000](https://make.fun/badge/best-open-world-game-20261224-0000.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
+[![rank](https://make.fun/badge/best-open-world-game-20261224-0000/Rheinma/turnwater/rank.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
+[![reward](https://make.fun/badge/best-open-world-game-20261224-0000/Rheinma/turnwater/reward.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
 
 **Every road here is a river asleep. Wake one, and two villages go under.**
 
