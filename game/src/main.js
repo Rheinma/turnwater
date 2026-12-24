@@ -66,6 +66,7 @@ const KEYS = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'righ
 addEventListener('keydown', (e) => {
   if (KEYS[e.code]) input[KEYS[e.code]] = true;
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') input.run = true;
+  if (e.repeat) return;
   if (e.code === 'KeyE') interact(state);
   if (e.code === 'KeyM') mapOpen = !mapOpen;
   if (nearLandmark(state, 'wheel', 340)) {
