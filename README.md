@@ -28,7 +28,7 @@ Walk with **WASD** or the arrow keys, hold **Shift** to run, and use
 Decisions live on the number row: **1** floods and rafts, **2** drains
 and walks, **3** takes the detour, **4** locks the sluice, **5** holds
 the wheel. **M** opens the watershed atlas, **K** the riverman's
-codex, and **F** toggles the forecast panel. Cards and dock buttons
+codex, and **F** toggles the forecast panel. The forecast cards
 accept clicks too.
 
 ## Repository layout

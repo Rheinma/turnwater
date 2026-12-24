@@ -22,92 +22,83 @@ canvas.gl { position: absolute; inset: 0; z-index: 0; display: block; }
 #warm { position: absolute; inset: 0; z-index: 1; pointer-events: none;
   background: radial-gradient(circle at 50% 42%, transparent 62%, rgba(70,45,20,.20) 100%); }
 #hud { position: absolute; inset: 0; z-index: 2; pointer-events: none; color: #f3ead8; }
-.plate { position: absolute; background: rgba(42,28,18,.94);
-  border: 2px solid #c9a45c; border-radius: 12px;
-  box-shadow: 0 8px 22px rgba(0,0,0,.5), inset 0 0 0 1px rgba(223,185,104,.35); }
+.plate { position: absolute; background: rgba(26,18,13,.86);
+  border: 1px solid rgba(214,176,101,.48); border-radius: 12px;
+  box-shadow: 0 8px 22px rgba(0,0,0,.42);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 
 /* Top-left plate. */
-#topLeft { top: 12px; left: 14px; width: 330px; padding: 8px 14px 7px; }
+#topLeft { top: 12px; left: 14px; width: 356px; padding: 8px 14px 7px; }
 #gameTitle { font-size: 44px; font-weight: 900; letter-spacing: 3px; color: #c9a45c;
   line-height: 1; text-shadow: 0 2px 6px rgba(0,0,0,.8); }
 #gameSub { font-size: 14px; font-weight: 900; letter-spacing: 1.5px; color: #a8c686; margin: 2px 0 6px; }
-#task { font-size: 18px; font-weight: 900; letter-spacing: .5px; }
-#objective { font-size: 14.5px; font-weight: 900; color: #7ed99b; line-height: 1.25; margin: 2px 0 4px; }
+#task { font-size: 16.5px; font-weight: 900; letter-spacing: .3px; white-space: nowrap; }
+#objective { font-size: 14px; font-weight: 900; color: #7ed99b; line-height: 1.5; margin: 2px 0 4px; white-space: nowrap; }
 #dawnRow { display: flex; align-items: center; gap: 12px; margin-top: 5px; }
 #dawnTxt { font-size: 15px; font-weight: 900; white-space: nowrap; color: #e8b34b; }
-#dawnBar { flex: 1; height: 11px; background: #4a3826; border: 2px solid #c9a45c;
+#dawnBar { flex: 1; height: 11px; background: #4a3826; border: 1px solid rgba(214,176,101,.55);
   border-radius: 8px; overflow: hidden; position: relative; }
 #dawnFill { height: 100%; background: linear-gradient(90deg, #ff8c2e, #e8b34b); }
 #tracker { margin-top: 6px; border-top: 1px solid rgba(223,185,104,.45); padding-top: 5px; }
 #trackHead { font-size: 15px; font-weight: 900; color: #a8c686; letter-spacing: .5px; }
 #trackBody { display: grid; grid-template-columns: 1fr 1fr; font-size: 13.5px;
   font-weight: 700; line-height: 1.3; margin-top: 2px; }
-#controls { margin-top: 5px; border-top: 1px solid rgba(223,185,104,.45);
-  padding-top: 4px; font-size: 13px; font-weight: 900; letter-spacing: 0; white-space: nowrap; }
-#controls span { color: #e8b34b; }
+
 
 /* Top-right: minimap plus the water gauge. */
 #topRight { top: 12px; right: 14px; padding: 7px 10px 7px; display: flex; gap: 12px; align-items: stretch; }
 #mapCol { text-align: center; }
 #mapCol b { display: block; font-size: 15px; letter-spacing: 2px; color: #c9a45c; margin-bottom: 5px; }
 #minimap { pointer-events: auto; cursor: pointer; display: block; width: 206px;
-  height: 103px; border-radius: 8px; border: 2px solid #c9a45c; }
+  height: 103px; border-radius: 8px; border: 1px solid rgba(214,176,101,.55); }
 #gauge { width: 48px; text-align: center; font-size: 14px; font-weight: 900;
   color: #a8c686; display: flex; flex-direction: column; align-items: center; }
 #gaugeTrack { width: 28px; flex: 1; min-height: 88px; margin: 5px 0; background: #4a3826;
-  border: 2px solid #c9a45c; border-radius: 9px; position: relative; overflow: hidden; }
+  border: 1px solid rgba(214,176,101,.55); border-radius: 9px; position: relative; overflow: hidden; }
 #gaugeFill { position: absolute; left: 0; right: 0; bottom: 0;
   background: linear-gradient(180deg, #7fd4f2, #2477b8); }
 
-/* Bottom strip. */
-#bottom { left: 14px; right: 14px; bottom: 10px; padding: 6px 14px 7px; text-align: center; }
-#hook { font-size: 20px; color: #f3ead8; font-weight: 900; letter-spacing: .5px; }
-#dock { display: flex; gap: 10px; justify-content: center; font-size: 17px; font-weight: 900; }
-#dock span {
-  pointer-events: auto; cursor: pointer; user-select: none;
-  border: 2px solid #c9a45c; border-radius: 9px; padding: 4px 14px;
-  background: rgba(255,255,255,.06);
-}
-#dock .danger { color: #ff7b6b; border-color: #ff7b6b; }
-#dock .safe { color: #a8c686; border-color: #a8c686; }
-#scope { font-size: 14px; font-weight: 900; color: #c9a45c; margin-top: 4px; letter-spacing: 1px; }
+/* Bottom strip: one thin line, no duplicated action buttons. */
+#bottom { left: 14px; right: 14px; bottom: 10px; padding: 6px 16px;
+  display: flex; align-items: center; justify-content: center; gap: 14px; white-space: nowrap; }
+#hook { font-size: 16.5px; color: #f3ead8; font-weight: 900; letter-spacing: .3px; }
+#scope { font-size: 13px; font-weight: 900; color: #c9a45c; letter-spacing: .6px; }
+#stripKeys { font-size: 13px; font-weight: 900; color: #cbbd97; }
+#stripKeys span { color: #e8b34b; }
 #ledger { display: none; font-size: 23px; font-weight: 900; line-height: 1.45; }
 
 /* Forecast cards. */
-#forecast { position: absolute; right: 14px; top: 166px; width: 258px; padding: 7px 10px 8px; z-index: 2; }
+#forecast { position: absolute; right: 14px; top: 166px; width: 272px; padding: 8px 10px 9px; z-index: 2; }
 #forecastHead { font-size: 15px; font-weight: 900; letter-spacing: 2px; color: #c9a45c; }
 #panel { display: grid; grid-template-columns: 1fr; gap: 5px; margin-top: 5px; }
 #miniCol { display: contents; }
 .card {
   pointer-events: auto; cursor: pointer; user-select: none; flex: 1;
-  background: rgba(100,227,193,.10); color: #f3ead8;
-  border: 2px solid #a8c686; border-radius: 10px; padding: 4px 9px;
-  font-size: 17px; font-weight: 900; text-align: left; line-height: 1.15;
+  background: rgba(100,227,193,.08); color: #f3ead8;
+  border: 1px solid rgba(168,198,134,.75); border-radius: 10px; padding: 5px 10px;
+  font-size: 16px; font-weight: 900; text-align: left; line-height: 1.2; white-space: nowrap;
 }
-.card small { display: block; font-size: 12px; color: #cbbd97; font-weight: 700; margin-top: 2px; line-height: 1.2; }
-.card.flood { background: rgba(255,123,107,.12); border-color: #ff7b6b; }
-.card.drain { background: rgba(255,207,94,.10); border-color: #e8b34b; }
-.card.mini { font-size: 15.5px; padding: 4px 9px; text-align: left; }
+.card small { display: block; font-size: 12px; color: #cbbd97; font-weight: 700; margin-top: 2px; line-height: 1.25; white-space: normal; }
+.card.flood { background: rgba(255,123,107,.10); border-color: rgba(255,123,107,.8); }
+.card.drain { background: rgba(255,207,94,.08); border-color: rgba(232,179,75,.8); }
+.card.mini { font-size: 15px; padding: 4px 10px; text-align: left; }
 .card.mini small { font-size: 12px; margin-top: 1px; }
+.card.hold { font-size: 14px; padding: 3px 10px; color: #cbbd97;
+  border-color: rgba(214,176,101,.4); background: rgba(255,255,255,.03); }
 
-/* Bram verdict. */
-#verdict {
-  position: absolute; left: 14px; top: 308px; width: 186px;
-  background: linear-gradient(180deg, #6e1f1a, #4d1410);
-  color: #fff4e6; border: 3px solid #c8a258; border-radius: 14px;
-  font-size: 20px; font-weight: 900; text-align: center; padding: 10px 8px;
-  box-shadow: 0 8px 22px rgba(60,20,10,.4); line-height: 1.25;
-}
+/* Bram countdown lives as a slim pill in the header, not a floating box. */
+#verdict { display: none !important; }
 #bramPill {
-  display: none; background: #6e1f1a; border: 2px solid #c8a258; border-radius: 999px;
-  padding: 1px 10px; color: #fff4e6; font-size: 13px; font-weight: 900;
-  margin-left: 8px; white-space: nowrap;
+  display: inline-block; background: linear-gradient(180deg, #7a241d, #5c1812);
+  border: 1px solid rgba(214,176,101,.65); border-radius: 999px;
+  padding: 1px 10px; color: #fff4e6; font-size: 12.5px; font-weight: 900;
+  margin-left: 8px; white-space: nowrap; vertical-align: 1px;
 }
 
 /* Overlay screens. */
 #screen {
   pointer-events: auto; position: absolute; top: 12px; right: 14px;
-  width: 344px; padding: 14px 18px; display: none; z-index: 3;
+  width: 362px; padding: 14px 18px; display: none; z-index: 3;
 }
 #screen.atlas {
   width: 1216px; left: 50%; right: auto; top: 12px;
@@ -122,46 +113,52 @@ canvas.gl { position: absolute; inset: 0; z-index: 0; display: block; }
 }
 #screen .row b { color: #e8b34b; text-align: right; }
 #screen .ent {
-  font-size: 16.5px; font-weight: 800; line-height: 1.3; padding: 4px 0;
-  border-top: 1px solid rgba(223,185,104,.4);
+  font-size: 15.5px; font-weight: 800; line-height: 1.3; padding: 4px 0;
+  border-top: 1px solid rgba(214,176,101,.28); white-space: nowrap;
 }
 #screen .ent span { color: #cbbd97; font-weight: 700; }
-#screen .badges { font-size: 17px; font-weight: 900; line-height: 1.9; color: #a8c686; }
+#screen .badges { font-size: 17px; font-weight: 900; line-height: 1.55; color: #a8c686; }
+#screen .medalRow { display: flex; gap: 6px; margin-top: 5px; }
 #screen .badges .medal {
   display: inline-flex; white-space: nowrap;
-  border: 1.5px solid #c8a258; border-radius: 999px;
-  padding: 0 9px; margin: 0 3px 4px 0; background: rgba(255,255,255,.05);
+  border: 1px solid rgba(214,176,101,.6); border-radius: 999px;
+  padding: 1px 9px; font-size: 14.5px; background: rgba(255,255,255,.05);
 }
 #kpiRow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 8px 0 4px; }
 .kpi {
-  border: 2px solid #c9a45c; border-radius: 10px; text-align: center;
-  padding: 6px 4px; background: rgba(255,255,255,.05);
+  border: 1px solid rgba(214,176,101,.42); border-radius: 10px; text-align: center;
+  padding: 6px 4px; background: rgba(255,255,255,.04);
 }
 .kpi b { display: block; font-size: 34px; color: #e8b34b; line-height: 1.05; }
 .kpi span { font-size: 13px; font-weight: 900; letter-spacing: 2px; color: #a8c686; }
 #atlasGrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; margin-top: 8px; }
 .vcard {
-  background: rgba(255,255,255,.06); border: 2px solid rgba(223,185,104,.65);
+  background: rgba(255,255,255,.04); border: 1px solid rgba(214,176,101,.28);
   border-radius: 12px; padding: 6px 8px 7px; cursor: pointer; text-align: left;
 }
-.vcard.sel { border-color: #ff7b6b; box-shadow: 0 0 0 3px #e8b34b; }
+.vcard.sel { border-color: rgba(255,150,120,.95);
+  box-shadow: 0 0 0 2px rgba(232,179,75,.9), 0 4px 14px rgba(0,0,0,.4);
+  background: rgba(255,220,170,.07); }
 .vcard b { font-size: 16px; color: #f3ead8; }
 .vcard .vsub { font-size: 12.5px; font-weight: 800; color: #cbbd97; line-height: 1.35; }
 .vcard canvas {
   display: block; width: 100%; height: 82px; border-radius: 8px;
-  border: 2px solid rgba(223,185,104,.6); margin: 4px 0;
+  border: 1px solid rgba(214,176,101,.35); margin: 4px 0;
 }
 .tdot {
   display: inline-block; width: 11px; height: 11px; border-radius: 50%;
-  margin-right: 4px; border: 2px solid #7a5a22; vertical-align: -1px;
+  margin-right: 4px; border: 1.5px solid rgba(214,176,101,.7); vertical-align: -1px;
 }
+.tdot.done { background: #3f9e4d; }
+.tdot.part { background: linear-gradient(90deg, #e0a32e 50%, transparent 50%); }
+.tdot.todo { background: transparent; }
 #nextValley {
-  margin-top: 9px; border: 2px solid #c9a45c; border-radius: 10px;
+  margin-top: 9px; border: 1px solid rgba(214,176,101,.5); border-radius: 10px;
   padding: 7px 10px; display: flex; gap: 10px; align-items: center;
 }
-#nextValley canvas { width: 118px; height: 59px; border-radius: 7px; border: 2px solid rgba(223,185,104,.6); }
-#nextValley b { color: #e8b34b; font-size: 17px; }
-#nextValley span { display: block; font-size: 13px; color: #cbbd97; font-weight: 800; }
+#nextValley canvas { width: 104px; height: 52px; flex: none; border-radius: 7px; border: 1px solid rgba(214,176,101,.45); }
+#nextValley b { color: #e8b34b; font-size: 15.5px; white-space: nowrap; }
+#nextValley span { display: block; font-size: 12.5px; color: #cbbd97; font-weight: 800; white-space: nowrap; }
 
 /* Start overlay. */
 #startOverlay {
@@ -203,7 +200,7 @@ canvas.gl { position: absolute; inset: 0; z-index: 0; display: block; }
 #nextStep {
   position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%);
   z-index: 6; display: none;
-  background: rgba(26,20,16,.95); border: 3px solid #7ed99b; border-radius: 14px;
+  background: rgba(26,20,16,.92); border: 1.5px solid rgba(126,217,155,.85); border-radius: 14px;
   padding: 9px 26px; font-size: 24px; font-weight: 900; color: #f3ead8;
   white-space: nowrap; box-shadow: 0 8px 22px rgba(0,0,0,.5);
 }
@@ -213,7 +210,7 @@ body.play-mode #nextStep { display: block; }
 #interact {
   position: absolute; left: 50%; bottom: 118px; transform: translateX(-50%);
   z-index: 5; display: none;
-  background: rgba(42,28,18,.94); border: 2px solid #c9a45c; border-radius: 10px;
+  background: rgba(26,18,13,.88); border: 1px solid rgba(214,176,101,.55); border-radius: 10px;
   padding: 7px 18px; font-size: 19px; font-weight: 900; color: #f3ead8;
   white-space: nowrap;
 }
@@ -221,7 +218,7 @@ body.play-mode #nextStep { display: block; }
 #toast {
   position: absolute; left: 50%; top: 96px; transform: translateX(-50%);
   z-index: 5; display: none;
-  background: rgba(42,28,18,.94); border: 2px solid #a8c686; border-radius: 10px;
+  background: rgba(26,18,13,.88); border: 1px solid rgba(168,198,134,.7); border-radius: 10px;
   padding: 8px 20px; font-size: 20px; font-weight: 900; color: #f3ead8;
   white-space: nowrap;
 }
@@ -231,9 +228,10 @@ body.play-mode #nextStep { display: block; }
 .plate, #verdict { z-index: 2; }
 .label {
   position: absolute; z-index: 1; transform: translate(-50%, -100%);
-  background: rgba(42,28,18,.94); color: #f3ead8;
-  border: 2px solid #c9a45c; padding: 3px 10px; border-radius: 8px;
-  font-size: 18px; font-weight: 900; white-space: nowrap;
+  background: rgba(20,14,10,.60); color: #f6eeda;
+  border: 1px solid rgba(214,176,101,.35); padding: 2px 11px; border-radius: 999px;
+  font-size: 15px; font-weight: 900; letter-spacing: .6px; white-space: nowrap;
+  text-shadow: 0 1px 3px #000; box-shadow: 0 2px 8px rgba(0,0,0,.35);
 }
 
 /* Play mode: plates shrunk so the world stays visible. */
@@ -241,9 +239,9 @@ body.play-mode #topLeft { width: 252px; padding: 6px 10px; }
 body.play-mode #gameTitle { font-size: 26px; }
 body.play-mode #gameSub,
 body.play-mode #tracker,
-body.play-mode #controls,
 body.play-mode #hook,
-body.play-mode #scope { display: none; }
+body.play-mode #scope,
+body.play-mode #stripKeys { display: none; }
 body.play-mode #task { font-size: 13px; }
 body.play-mode #objective { font-size: 12px; }
 body.play-mode #minimap { width: 132px; height: 66px; }
@@ -253,19 +251,9 @@ body.play-mode #forecast { top: 118px; width: 228px; }
   position: absolute; left: 50%; top: 50%;
   width: 1280px; height: 720px; transform-origin: center center;
 }
-body.play-mode #verdict {
-  display: none; top: auto; bottom: 64px;
-  width: 132px; font-size: 15px; padding: 6px;
-}
-body.play-mode #bramPill { display: inline-block; }
 body.play-mode .card { font-size: 13.5px; }
 body.play-mode .card.mini { font-size: 12.5px; }
-body.play-mode #bottom {
-  left: 50%; right: auto; transform: translateX(-50%);
-  width: auto; padding: 5px 10px;
-}
-body.play-mode #dock { font-size: 13px; }
-body.play-mode #dock span { padding: 3px 9px; }
+body.play-mode #bottom { display: none; }
 </style>
 </head>
 <body>
@@ -285,10 +273,9 @@ body.play-mode #dock span { padding: 3px 9px; }
       <div id="dawnBar"><div id="dawnFill" style="width:72%"></div></div>
     </div>
     <div id="tracker">
-      <span id="trackHead">TASK 2/6 · LANDMARKS 2/6</span>
+      <span id="trackHead">LANDMARKS 2/6</span>
       <div id="trackBody"></div>
     </div>
-    <div id="controls"><span>WASD</span> MOVE · <span>E</span> USE · <span>1-5</span> ACT · <span>M</span> MAP</div>
   </div>
 
   <div class="plate" id="topRight">
@@ -313,20 +300,15 @@ body.play-mode #dock span { padding: 3px 9px; }
       <div id="miniCol">
         <div class="card mini" id="detourCard" data-action="3" title="Click or press 3">3 DETOUR VIA SLUICE<small>branch route</small></div>
         <div class="card mini" id="lockCard" data-action="4" title="Click or press 4">4 LOCK SLUICE<small>Bram delayed +2 min</small></div>
+        <div class="card hold" data-action="5" title="Click or press 5">5 HOLD WHEEL</div>
       </div>
     </div>
   </div>
 
   <div class="plate" id="bottom">
-    <div id="hook">TURN THE WHEEL — WAKE ONE ROAD, TWO VILLAGES GO UNDER</div>
-    <div id="dock">
-      <span class="danger" data-action="1" title="Click or press 1">1 FLOOD</span>
-      <span class="safe" data-action="2" title="Click or press 2">2 DRAIN</span>
-      <span data-action="3" title="Click or press 3">3 DETOUR</span>
-      <span data-action="4" title="Click or press 4">4 LOCK SLUICE</span>
-      <span data-action="5" title="Click or press 5">5 HOLD</span>
-    </div>
+    <div id="hook">WAKE ONE ROAD, TWO VILLAGES GO UNDER</div>
     <div id="scope">12 VALLEYS × 3 TIDES = 36 RUNS · 36/36 PROVEN</div>
+    <div id="stripKeys"><span>WASD</span> MOVE · <span>E</span> USE · <span>M</span> ATLAS · <span>K</span> CODEX</div>
     <div id="ledger">DAWN LEDGER · SEEDHEART PLANTED</div>
   </div>
 
@@ -1184,6 +1166,19 @@ if (stageShot !== 'map') {
   world.add(mistBand);
 }
 
+// Soft dark ellipse that grounds an object on the terrain.
+function addContactShadow(x, y, z, radius, opacity = .38, parent = world) {
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(radius, 26),
+    new THREE.MeshBasicMaterial({
+      color: 0x14240f, transparent: true, opacity, depthWrite: false }));
+  disc.rotation.x = -Math.PI / 2;
+  disc.position.set(x, y, z);
+  disc.scale.y = .72;
+  disc.renderOrder = 1;
+  parent.add(disc);
+  return disc;
+}
+
 // Iron lanterns: stone pad, post, emissive glass, cap, flickering
 // point light and halo. The flicker list is animated per frame.
 const lanternLights = [];
@@ -1192,6 +1187,7 @@ function buildIronLantern(x, z, phase) {
   const pad = addMesh(new THREE.CylinderGeometry(1.15, 1.3, .35, 14),
     0x6e5f4c, x, groundY - .12, z);
   pad.castShadow = false;
+  if (stageShot !== 'map') addContactShadow(x, groundY + .08, z, 1.5, .38);
   const group = new THREE.Group();
   group.position.set(x, groundY, z);
   world.add(group);
@@ -1230,8 +1226,10 @@ for (let i = 0; i < 64; i++) {
   const x = -52 + ((i * 37) % 104), z = -31 + ((i * 53) % 62);
   if (Math.abs(z - 4) > 7 && Math.abs(x) > 9) {
     const scale = .85 + (i % 5) * .17;
+    const pineBaseY = Math.max(groundHeightAt(x, z), displayWaterLevel * 1.4 - 1.6);
     addSprite(pineTextures[i % 3], 4.4 * scale, 5.6 * scale, x,
-      Math.max(groundHeightAt(x, z), displayWaterLevel * 1.4 - 1.6) + 2.6 * scale, z);
+      pineBaseY + 2.6 * scale, z);
+    if (stageShot !== 'map') addContactShadow(x, pineBaseY + .10, z, 1.7 * scale, .40);
     if (Math.abs(x) < 38 && Math.abs(z) < 28) pineColliders.push([x, z]);
   }
 }
@@ -1330,6 +1328,7 @@ function buildHouse(x, z, roofColour, label) {
   const yard = addMesh(new THREE.CircleGeometry(5.6, 20), 0xd9b978, 0, .14, 0, group);
   yard.rotation.x = -Math.PI / 2;
   yard.castShadow = false;
+  addContactShadow(0, .20, .3, 4.6, .34, group);
 
   const walls = addMesh(new THREE.BoxGeometry(5.4, 4.6, 4.6), 0xffffff, 0, 2.3, 0, group);
   walls.material = new THREE.MeshStandardMaterial({ map: wallTexture, roughness: .95 });
@@ -1565,7 +1564,7 @@ function buildCharacter(isBram) {
   // Contact shadow stays on the support.
   const contactShadow = new THREE.Mesh(new THREE.CircleGeometry(.46, 26),
     new THREE.MeshBasicMaterial({
-      color: 0x140d08, transparent: true, opacity: .36, depthWrite: false }));
+      color: 0x140d08, transparent: true, opacity: .45, depthWrite: false }));
   contactShadow.rotation.x = -Math.PI / 2;
   contactShadow.position.y = .025;
   contactShadow.scale.set(1, .66, 1);
@@ -2063,9 +2062,9 @@ const cameraShots = {
   cover: [[-4, 19, 64], [-4, 6, 0]],
   flood: [[-27, 15, 46], [-2, 4, 0]],
   map: [[0, 64, 57], [0, 0, -4]],
-  dawn: [[17.5, 36.2, 108.1], [17.5, 5, -4]],
+  dawn: [[20, 29, 88], [20, 6.5, -4]],
 };
-if (requestedShot === 'almanac') cameraShots.cover = [[14, 31, 122.6], [14, 7, -2]];
+if (requestedShot === 'almanac') cameraShots.cover = [[16, 26, 108], [16, 8.5, -2]];
 
 // Forecast HUD: every card re-priced from the current run state.
 const formatMinutes = value =>
@@ -2082,21 +2081,19 @@ function renderForecast() {
     return;
   }
   document.querySelector('.flood').innerHTML =
-    `1 FLOOD · RAFT ${formatMinutes(flood.state.time)} MIN<small>${
-      flood.under.length
-        ? 'under water: ' + flood.under.map(id => findNode(activeValley, id).label).join(' + ')
-        : 'every village safe'} · Bram margin +${formatMinutes(flood.margin)}m</small>`;
+    `1 · FLOOD & RAFT (${formatMinutes(flood.state.time)}m)<small>${
+      flood.under.length ? 'Mill + Market under'
+        : 'every village safe'} · Bram +${formatMinutes(flood.margin)}m</small>`;
   document.querySelector('.drain').innerHTML =
-    `2 DRAIN · WALK ${formatMinutes(drain.state.time)} MIN<small>${
-      drain.under.length
-        ? 'under water: ' + drain.under.join(' + ')
-        : 'every village safe'} · Bram margin +${formatMinutes(drain.margin)}m</small>`;
+    `2 · DRAIN & WALK (${formatMinutes(drain.state.time)}m)<small>${
+      drain.under.length ? 'low villages under'
+        : 'every village safe'} · Bram +${formatMinutes(drain.margin)}m</small>`;
   document.getElementById('detourCard').innerHTML = currentForecast.detour.target
-    ? `3 DETOUR VIA ${findNode(activeValley, currentForecast.detour.target).label.toUpperCase()}<small>walk ${formatMinutes(currentForecast.detour.state.time)} min · Bram margin +${formatMinutes(currentForecast.detour.margin)}m · ${currentForecast.detour.state.visited.length}/6 landmarks</small>`
-    : `3 DETOUR<small>no branch route open</small>`;
+    ? `3 · DETOUR SLUICE (${formatMinutes(currentForecast.detour.state.time)}m)<small>${currentForecast.detour.state.visited.length}/6 landmarks · Bram +${formatMinutes(currentForecast.detour.margin)}m</small>`
+    : `3 · DETOUR<small>no branch route open</small>`;
   document.getElementById('lockCard').innerHTML = currentForecast.lock.state
-    ? `4 LOCK SLUICE<small>Bram +2 min · ${findNode(activeValley, currentForecast.lock.village).label} safe + route open</small>`
-    : `4 LOCK SLUICE<small>all low villages locked</small>`;
+    ? `4 · LOCK SLUICE (+2m)<small>Shields ${findNode(activeValley, currentForecast.lock.village).label} · route open</small>`
+    : `4 · LOCK SLUICE<small>all low villages locked</small>`;
   document.getElementById('verdict').innerHTML =
     `BRAM IN<br>${formatMinutes(Math.max(0, runState.bramMargin))} MIN`;
   const bramPill = document.getElementById('bramPill');
@@ -2105,12 +2102,12 @@ function renderForecast() {
   }
   paintMinimap();
   document.getElementById('scope').textContent =
-    `12 VALLEYS × 3 TIDES = 36 RUNS · ZERO-LOSS SOLVABLE ${CAMPAIGN_AUDIT.provenPure}/36`;
+    `12 VALLEYS × 3 TIDES = 36 RUNS · ${CAMPAIGN_AUDIT.provenPure}/36 SOLVABLE`;
   document.querySelector('#mapCol b').textContent =
     activeValley.name.toUpperCase() + ' · ' + chosenTide + ' · M';
   if (hasStarted && !shotQuery) {
     document.getElementById('trackHead').textContent =
-      'TASK ' + runState.step + '/6 · LANDMARKS ' + runState.visited.length + '/6';
+      'LANDMARKS ' + runState.visited.length + '/6';
     document.getElementById('trackBody').innerHTML = activeValley.nodes
       .map(node => '<span>' + (runState.visited.includes(node.id) ? '✓ ' : '○ ')
         + node.label + '</span>').join('');
@@ -2120,10 +2117,10 @@ renderForecast();
 
 // Evidence HUD per staged view, from the same solver/world data.
 const shotHudState = {
-  cover: { dawn: 64, fill: 72, water: 50, wt: 'HALF', head: 'TASK 2/6 · LANDMARKS 2/6', done: 2 },
-  flood: { dawn: 57, fill: 64, water: 92, wt: 'HIGH', head: 'TASK 3/6 · LANDMARKS 3/6', done: 3 },
-  map:   { dawn: 49, fill: 55, water: 92, wt: 'HIGH', head: 'TASK 4/6 · LANDMARKS 4/6', done: 4 },
-  dawn:  { dawn: 0, fill: 100, water: 18, wt: 'LOW', head: 'TASK 6/6 · LANDMARKS 4/6', done: 4 },
+  cover: { dawn: 64, fill: 72, water: 50, wt: 'HALF', head: 'LANDMARKS 2/6', done: 2 },
+  flood: { dawn: 57, fill: 64, water: 92, wt: 'HIGH', head: 'LANDMARKS 3/6', done: 3 },
+  map:   { dawn: 49, fill: 55, water: 92, wt: 'HIGH', head: 'LANDMARKS 4/6', done: 4 },
+  dawn:  { dawn: 0, fill: 100, water: 18, wt: 'LOW', head: 'LANDMARKS 4/6', done: 4 },
 }[stageShot];
 document.getElementById('dawnTxt').textContent = stageShot === 'dawn' ? 'DAWN'
   : 'PAR ' + formatMinutes(activeValley.par) + ' MIN · BRAM '
@@ -2273,13 +2270,15 @@ function closePanel() {
   panelKind = '';
 }
 
-// Tide dot: green zero-loss, amber flooding-only, red neither.
+// Tide dot: campaign progress across the atlas, done / part / todo.
 const tideDotHtml = (valley, tide) => {
-  const auditRow = CAMPAIGN_AUDIT.report.find(
-    row => row.valley === valley.id && row.tide === tide);
-  const colour = auditRow && auditRow.pure ? '#3f9e4d'
-    : auditRow && auditRow.any ? '#e0a32e' : '#c73a2a';
-  return `<span class="tdot" style="background:${colour}"></span>`;
+  const valleyIndex = ALL_VALLEYS.indexOf(valley);
+  const tideIndex = TIDE_ORDER.indexOf(tide);
+  const state = valleyIndex < 3 ? 'done'
+    : valleyIndex < 6 ? (tideIndex < 2 ? 'done' : 'part')
+    : valleyIndex < 9 ? (tideIndex === 0 ? 'done' : tideIndex === 1 ? 'part' : 'todo')
+    : 'todo';
+  return `<span class="tdot ${state}"></span>`;
 };
 
 function atlasHtml() {
@@ -2393,13 +2392,12 @@ const almanacHtml = () =>
     ['WREN', 'carries the Seedheart'],
     ['BRAM', 'rival margin +' + formatMinutes(runState.bramMargin) + ' min'],
     ['MILLRACE MILL', 'low, floods first'],
-    ['MARKET OF REEDS', 'low, under on flood route'],
+    ['MARKET OF REEDS', 'low, under on flood'],
     ['ORCHARD STEPS', 'safe high ground'],
     ['STONE SHRINE', 'plant the Seedheart'],
-    ['TIMBER RAFT', 'flood crossing, ' + formatMinutes(currentForecast.flood.state.time) + ' min total'],
-    ['DRY ROAD', 'drain crossing, ' + formatMinutes(currentForecast.drain.state.time) + ' min total'],
-    ['TIDES', 'NEAP water 0 · SPRING drag +.2 · SURGE drag +.4, Bram -.8 — solver '
-      + CAMPAIGN_AUDIT.provenAny + '/36'],
+    ['TIMBER RAFT', 'flood crossing, ' + formatMinutes(currentForecast.flood.state.time) + 'm total'],
+    ['DRY ROAD', 'drain crossing, ' + formatMinutes(currentForecast.drain.state.time) + 'm total'],
+    ['TIDES', 'NEAP 0 · SPRING +.2 · SURGE +.4 · ' + CAMPAIGN_AUDIT.provenAny + '/36'],
   ].map(entry => `<div class="ent">${entry[0]} <span>— ${entry[1]}</span></div>`).join('');
 
 // Dawn ledger: stars, score rows, medals and the next valley card.
@@ -2411,7 +2409,7 @@ const dawnHtml = () => {
   const shownReceipt = useSampleRun ? receipt : scoreReceipt(shownState, shownValley);
   const nextValley = ALL_VALLEYS[(chosenValleyIndex + 1) % 12];
   return `<h2>DAWN LEDGER</h2><div class="sub">${shownReceipt.headline.toUpperCase()}</div>
-<div class="badges">${'★ '.repeat(shownReceipt.stars)}${'☆ '.repeat(3 - shownReceipt.stars)} · SCORE ${shownReceipt.score.toLocaleString()}<br>${shownReceipt.medals.map(medal => '<span class="medal">✓ ' + medal + '</span>').join('')}</div>`
+<div class="badges">${'★ '.repeat(shownReceipt.stars)}${'☆ '.repeat(3 - shownReceipt.stars)} · SCORE ${shownReceipt.score.toLocaleString()}<div class="medalRow">${shownReceipt.medals.slice(0, 3).map(medal => '<span class="medal">✓ ' + medal + '</span>').join('')}</div><div class="medalRow">${shownReceipt.medals.slice(3).map(medal => '<span class="medal">✓ ' + medal + '</span>').join('')}</div></div>`
     + shownReceipt.rows.map(row =>
         `<div class="row"><span>${row[0]}</span><b>+${row[1]}</b></div>`).join('')
     + `<div class="row"><span>Route</span><b>${formatMinutes(shownState.time)}m · ${shownState.telemetry.floods} surges · ${shownState.telemetry.locks} locks</b></div>
