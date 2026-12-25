@@ -1,11 +1,14 @@
-// TURNWATER entry point. The game itself is a single page in game/:
-// twelve valleys under three tides, six landmarks apiece, and a route
-// solver that proves every run can finish with no village lost, using
-// the same graph the wheel forecast prices its choices from. Raft the
-// flood and Mill and Market drown, drain and walk the safe road,
-// detour by the sluice, lock it to shield a village, or hold the
-// wheel while Bram closes in. Atlas, codex and dawn ledger screens
-// all read from that simulation.
+// SALT LINE entry point. The game itself is a single page in game/:
+// a 5,400 x 3,600 salt basin, six regions, eighteen substations and
+// one harvester, DANTE, stripping them. At each substation the cable
+// reaches one lever only: A powers the outpost (+22 SOULS) while
+// DANTE rolls unhindered, B raises the detour gate (DANTE +220m) and
+// leaves the outpost dark. A route solver over the haul-road graph
+// proves all 18 substations reachable and reroutes DANTE when a
+// gate blocks his road. Six field modules unlock as the grid grows;
+// four endings close the campaign. The basin atlas reads from the
+// same simulation, and the HUD keeps one verdict up front: DANTE's
+// distance in metres, with GRID and SOULS beside it.
 //
 // Running this file stages the entry for scoring: game/ and
 // screenshots/ are copied to the output directory and dossier.json is

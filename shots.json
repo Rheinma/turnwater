@@ -1,6 +1,1 @@
-[
-  { "name": "1-cover-wheel-choice.jpg", "query": "?shot=cover" },
-  { "name": "2-flood-raft-crossing.jpg", "query": "?shot=flood" },
-  { "name": "3-map-narrowing.jpg", "query": "?shot=map" },
-  { "name": "4-dawn-catalogue.jpg", "query": "?shot=dawn" }
-]
+[{"name":"1-cover-choice.jpg","query":"?shot=cover"},{"name":"2-consequence.jpg","query":"?shot=consequence"},{"name":"3-atlas.jpg","query":"?shot=atlas"},{"name":"4-failure.jpg","query":"?shot=failure"}]
