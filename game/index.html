@@ -1,616 +1,965 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>SALT LINE</title>
-<style>
-html,body{margin:0;height:100%;overflow:hidden;background:#1d232e;font-family:Arial,Helvetica,sans-serif}
-#stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform-origin:center}
-canvas{display:block}
-</style></head>
-<body><div id="stage"><canvas id="view" width="1280" height="720"></canvas></div>
-<script>
-"use strict";
-/* SALT LINE — six regions, eighteen substations, six modules, four endings.
-   Mira runs the salt basin reconnecting substations before harvester DANTE
-   strips them. Every substation offers two physical levers in the dirt:
-   A powers the outpost (+22 SOULS) and lets DANTE roll on, B raises the
-   detour gate (DANTE +220m) and leaves the outpost dark. */
-const view = document.getElementById('view');
-const ctx = view.getContext('2d');
-const WORLD_W = 5400, WORLD_H = 3600, TAU = Math.PI * 2;
-let rngState = 987654321;
-function rand() { rngState = (rngState * 1103515245 + 12345) & 0x7fffffff; return rngState / 0x7fffffff; }
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SALT LINE — 6 Regions · 18 Substations · 6 Modules</title>
+<style>*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#141a22;font-family:Arial,Helvetica,sans-serif}
+#world{position:absolute;inset:0;width:100%;height:100%;display:block}
+#hud{position:absolute;top:0;left:0;right:0;height:46px;background:#1d242f;color:#eef2f5;display:flex;align-items:center;justify-content:space-between;padding:0 14px;z-index:5;box-shadow:0 2px 0 rgba(20,26,34,.35)}
+.side{display:flex;align-items:center;gap:18px;min-width:340px}
+.side.right{justify-content:flex-end}
+.chip{display:flex;align-items:center;gap:7px;border:1px solid #465262;border-radius:4px;padding:5px 9px;font-size:11px;letter-spacing:.6px;background:#232c38}
+.chip i{width:8px;height:8px;border-radius:50%;background:#2dd4bf;display:block}
+.stat{display:flex;align-items:baseline;gap:7px}
+.stat small{font-size:10px;letter-spacing:1px;color:#93a1b1;font-weight:700}
+.stat b{font-size:17px}
+.cyan{color:#22d3ee}
+#hero{position:absolute;left:50%;top:0;transform:translateX(-50%);height:52px;min-width:172px;background:#2a1218;border:1px solid #57202b;border-top:0;border-radius:0 0 8px 8px;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 18px}
+#hero small{font-size:11px;letter-spacing:2px;color:#f3c6cd;font-weight:700}
+#hero b{font-size:30px;color:#fb4d63;line-height:1}
+#hero.safe{background:#10222b;border-color:#164e63}
+#hero.safe b{color:#e8f6fa}
+#hero.safe small{color:#a5d8e6}
+button{font-family:inherit;cursor:pointer}
+#hud button{display:flex;align-items:center;gap:7px;background:#232c38;color:#eef2f5;border:1px solid #465262;border-radius:4px;padding:6px 10px;font-size:11px;font-weight:700;letter-spacing:.6px}
+#hud button em{font-style:normal;background:#f59e0b;color:#1d242f;border-radius:2px;padding:1px 5px}
+#tutorial{position:absolute;top:58px;left:50%;transform:translateX(-50%);background:rgba(20,26,34,.92);color:#fff;border:1px solid #22d3ee;border-radius:4px;padding:7px 14px;font-size:12px;font-weight:700;letter-spacing:.6px;z-index:4;white-space:nowrap}
+#start{position:absolute;left:34px;top:96px;width:430px;background:rgba(24,31,41,.94);color:#eef2f5;border:1px solid #465262;border-radius:8px;padding:24px;z-index:6}
+.kicker{font-size:10px;letter-spacing:1.4px;color:#fbbf24;font-weight:700}
+#start h1{font-size:52px;letter-spacing:1px;margin:8px 0}
+#start p{font-size:14px;line-height:1.45;color:#cbd5e1}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
+.choice{border:1px solid;border-radius:6px;padding:11px;display:flex;flex-direction:column;gap:6px;font-size:12px;line-height:1.35}
+.choice.cyan{border-color:#0e7490;background:rgba(8,145,178,.14)}
+.choice.amber{border-color:#b45309;background:rgba(245,158,11,.13)}
+.choice b{font-size:11px;letter-spacing:.5px}
+.foot{display:flex;align-items:center;gap:14px;font-size:10px;letter-spacing:.8px;color:#93a1b1}
+#btn-deploy,#btn-again{background:#f59e0b;color:#1d242f;border:0;border-radius:5px;padding:12px 16px;font-weight:800;letter-spacing:.5px}
+#end{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);width:860px;max-width:92vw;background:rgba(24,31,41,.95);color:#eef2f5;border:1px solid #465262;border-radius:8px;padding:18px 22px;z-index:6;display:flex;align-items:center;gap:28px}
+#end-kicker{font-size:10px;letter-spacing:1.4px;color:#fb7185;font-weight:700}
+#end h2{font-size:34px;margin:3px 0}
+#end p{font-size:13px;color:#cbd5e1;max-width:380px;line-height:1.4}
+.end-stats{display:flex;gap:22px;margin-left:auto}
+.end-stats span{display:flex;flex-direction:column}
+.end-stats small{font-size:9px;letter-spacing:1px;color:#93a1b1}
+.end-stats b{font-size:24px}
+.hidden{display:none!important}
 
-const REGIONS = [
-  { name: 'CRACKED SALT FLATS', ground: '#eae2d0', patch: '#dbcfb4' },
-  { name: 'OLD PIPE CANYON',    ground: '#e4d6be', patch: '#cab28d' },
-  { name: 'BRINE TERRACES',     ground: '#ebe0c7', patch: '#d7c7a5' },
-  { name: 'TERRACE MINE',       ground: '#e1d3b9', patch: '#cab590' },
-  { name: 'REFLECTOR WOODS',    ground: '#e8dfc5', patch: '#d3c39d' },
-  { name: 'CRATER DAM',         ground: '#ded1bb', patch: '#c5af8e' }
+#power-bar{width:74px;height:7px;background:#334155;border-radius:4px;overflow:hidden;display:block}
+#power-fill{display:block;height:100%;background:#22d3ee;width:78%}
+#cells{display:flex;gap:3px}
+#cells i{width:9px;height:14px;border:1px solid #67e8f9;border-radius:2px;background:#22d3ee;display:block}
+#cells i.off{background:#334155;border-color:#475569}
+.side{min-width:430px}
+#end{border-left:6px solid #f43f5e}
+#btn-again{background:#22d3ee}
+</style>
+</head>
+<body>
+<canvas id="world" width="1280" height="720"></canvas>
+<header id="hud">
+  <div class="side">
+    <span id="biome" class="chip"><i id="biome-dot"></i><b id="biome-name">BRINE TERRACES</b></span>
+    <span class="stat"><small>SUBSTATION</small><b id="grid">00/18</b></span><span class="stat"><small>SOULS</small><b id="souls" class="cyan">0</b></span>
+  </div>
+  <div id="hero"><small>DANTE</small><b id="hero-val">110m</b></div>
+  <div class="side right">
+    <span class="stat"><small>POWER</small><b id="power">78</b></span><span id="power-bar"><i id="power-fill"></i></span><span id="cells"></span>
+    <button id="btn-atlas" type="button"><em>M</em>ATLAS</button>
+    <button id="btn-sfx" type="button"><em>V</em>SFX</button>
+  </div>
+</header>
+<div id="tutorial" class="hidden">STEP 1/3 · USE WASD TO REACH SUBSTATION S01 AHEAD</div>
+<section id="start">
+  <div class="kicker">6 REGIONS · 18 SUBSTATIONS · 6 MODULES · 4 ENDINGS</div>
+  <h1>SALT LINE</h1>
+  <p>Race the tracked harvester <strong>DANTE</strong> across a living karst salt basin. At every substation, step onto a physical floor switch and press <strong>[E]</strong>:</p>
+  <div class="choices">
+    <div class="choice cyan"><b>SOCKET A · CIRCLE PAD</b><span>Power the settlement dome, save souls &amp; refill suit charges.</span></div>
+    <div class="choice amber"><b>SOCKET B · HAZARD PAD</b><span>Raise steel bollards for a +220m DANTE detour; dome goes dark.</span></div>
+  </div>
+  <div class="foot"><button id="btn-deploy" type="button">DEPLOY RUNNER [SPACE]</button><span>WASD MOVE · SHIFT DASH · E SWITCH</span></div>
+</section>
+<section id="end" class="hidden">
+  <div><div id="end-kicker">LINE SECURED</div><h2 id="end-title">BASIN HELD</h2><p id="end-desc"></p></div>
+  <div class="end-stats"><span><small>SECURED</small><b id="end-grid">0/18</b></span><span><small>SOULS</small><b id="end-souls">0</b></span><span><small>DETOURS</small><b id="end-stripped">0</b></span></div>
+  <button id="btn-again" type="button">NEW RUN [R]</button>
+</section>
+<script>'use strict';
+/* SALT LINE world data: one basin, six regions, eighteen substations. */
+var WORLD_W = 5400, WORLD_H = 3600;
+function rng(seed){ var s = seed >>> 0; return function(){ s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+var REGIONS = [
+  { id:'R1', name:'WHITEPAN FLATS', short:'WHITEPAN FLATS',  x:0,    y:1500, w:1900, h:2100, ground:'#e9e1cf', patch:'#ded2ba', dot:'#e7e5e4' },
+  { id:'R2', name:'OCHRE KARST STEPPES', short:'OCHRE KARST',     x:0,    y:0,    w:2100, h:1700, ground:'#dfae7d', patch:'#d29c68', dot:'#f59e0b' },
+  { id:'R3', name:'TURQUOISE BRINE TERRACES', short:'BRINE TERRACES',  x:1900, y:0,    w:1700, h:1500, ground:'#e6ddcb', patch:'#d8cbb2', dot:'#2dd4bf' },
+  { id:'R4', name:'BASALT SLAG GORGE', short:'BASALT GORGE',    x:1700, y:1900, w:1900, h:1700, ground:'#7e8b99', patch:'#68798e', dot:'#94a3b8' },
+  { id:'R5', name:'AMBER GYPSUM DUNES', short:'AMBER DUNES',     x:3500, y:0,    w:1900, h:1700, ground:'#e0aa6e', patch:'#d1985c', dot:'#fbbf24' },
+  { id:'R6', name:'COBALT CITADEL CRATER', short:'COBALT CITADEL',  x:3500, y:1700, w:1900, h:1900, ground:'#7e8b99', patch:'#6d8098', dot:'#38bdf8' }
 ];
-const SUB_NAMES = ['Signal Tower','Valve Bridge','Brine Dock','Terrace Wall','Prism Field','Dam Core',
-  'Salt Post','Pipe Yard','Lagoon Gate','Mine Lift','Mirror Row','Crater Rim',
-  'East Relay','Canyon Mouth','Pool Station','Ore Steps','Sun Array','North Lock'];
-const MODULES = ['ARC DASH','DOUBLE FUSE','RAIL WEDGE','ROUTE RADAR','LONG HOOK','EMERGENCY FLARE'];
-
-// Substations on a webbed 3 x 6 lattice; roads join neighbours and diagonals.
-const subs = [];
-for (let row = 0; row < 3; row++) for (let col = 0; col < 6; col++) {
-  const i = row * 6 + col;
-  subs.push({ i, x: 520 + col * 880 + (row % 2 ? 160 : -60),
-              y: 620 + row * 1180 + (col % 2 ? 120 : -80),
-              region: col, name: SUB_NAMES[i], state: 'open', choice: null });
-}
-const roads = [];
-function linkRoad(a, b) {
-  if (!roads.some(e => (e[0] === a && e[1] === b) || (e[0] === b && e[1] === a))) roads.push([a, b]);
-}
-for (let row = 0; row < 3; row++) for (let col = 0; col < 6; col++) {
-  const i = row * 6 + col;
-  if (col < 5) linkRoad(i, i + 1);
-  if (row < 2) linkRoad(i, i + 6);
-  if (row < 2 && col < 5) linkRoad(i, i + 7);
-  if (row < 2 && col > 0) linkRoad(i, i + 5);
-}
-const blockedRoads = new Set();
-const roadKey = (a, b) => a < b ? a + '-' + b : b + '-' + a;
-
-// Dijkstra over the haul-road graph; detour gates remove their road.
-function findRoute(from, to) {
-  const dist = {}, prev = {}, queue = [from];
-  dist[from] = 0;
-  while (queue.length) {
-    const u = queue.shift();
-    if (u === to) break;
-    for (const [a, b] of roads) {
-      if (blockedRoads.has(roadKey(a, b))) continue;
-      const v = a === u ? b : b === u ? a : -1;
-      if (v < 0) continue;
-      const w = Math.hypot(subs[a].x - subs[b].x, subs[a].y - subs[b].y);
-      if (dist[v] == null || dist[u] + w < dist[v]) { dist[v] = dist[u] + w; prev[v] = u; queue.push(v); }
-    }
+function regionAt(x, y){
+  for (var i = REGIONS.length - 1; i >= 0; i--){
+    var r = REGIONS[i];
+    if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) return r;
   }
-  if (dist[to] == null) return null;
-  const path = [to];
-  while (path[0] !== from) path.unshift(prev[path[0]]);
-  return { path, len: dist[to] };
+  return REGIONS[0];
 }
-function countReachable() { let ok = 0; for (let i = 0; i < 18; i++) if (findRoute(0, i)) ok++; return ok; }
-
-const game = {
-  mode: 'start', px: subs[0].x - 260, py: subs[0].y + 200, facing: 0,
-  step: 0, souls: 80, power: 78, resolved: 0, modules: 2,
-  dante: { x: subs[0].x + 900, y: subs[0].y - 300, target: 0 },
-  camX: 0, camY: 0, tick: 0, message: '', messageTicks: 0,
-  atlas: false, ended: false, shotCam: null
-};
-const held = {};
-let leverCooldown = 0;
-
-addEventListener('keydown', e => {
-  const k = e.key.toLowerCase();
-  held[k] = true;
-  if (game.mode === 'start' && (k === 'enter' || k === ' ')) { game.mode = 'play'; return; }
-  if (k === 'm' && game.mode === 'play') game.atlas = !game.atlas;
-  if (k === 'e' && !e.repeat && game.mode === 'play' && !game.atlas) throwLever();
-  if ([' ', 'arrowup', 'arrowdown'].includes(k)) e.preventDefault();
+/* Atlas-shaped layout: the road web the player reads on the map is the
+   same web DANTE drives on the ground. */
+var SUB_POS = [
+  [.19,.66],[.30,.80],[.37,.56],[.22,.46],[.29,.30],[.43,.35],
+  [.59,.35],[.75,.27],[.60,.46],[.46,.58],[.59,.78],[.72,.63],
+  [.82,.38],[.93,.29],[.91,.47],[.82,.69],[.93,.62],[.94,.78]
+];
+var SUBS = SUB_POS.map(function(p, i){
+  return {
+    id: i, code: 'S' + ('0' + (i + 1)).slice(-2),
+    x: Math.round(p[0] * WORLD_W), y: Math.round(p[1] * WORLD_H),
+    souls: 18 + ((i * 7) % 13),
+    state: 'open', choice: null, strip: 0
+  };
 });
-addEventListener('keyup', e => { held[e.key.toLowerCase()] = false; });
-view.addEventListener('click', () => { if (game.mode === 'start') game.mode = 'play'; });
+var EDGES = [
+  [0,1],[0,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,12],[12,13],
+  [2,9],[9,8],[8,6],[8,11],[11,15],[15,17],[17,16],[16,14],
+  [14,13],[12,14],[9,10],[10,11],[3,5],[6,8],[11,12],[15,16]
+];
+var MODULES = [
+  { code:'M1', name:'ARC CAPACITOR',   desc:'+40 MAX PWR · FAST CHARGE',        unlockAt:2 },
+  { code:'M2', name:'BRINE SKATES',    desc:'+28% SALT & BRINE SPEED',        unlockAt:4 },
+  { code:'M3', name:'SURGE THRUSTER',  desc:'-45% DASH COST · ARC JET',         unlockAt:6 },
+  { code:'M4', name:'SEISMIC THUMPER', desc:'[Q] STALLS DANTE FOR 6s',      unlockAt:8 },
+  { code:'M5', name:'OVERCHARGE COIL', desc:'+65m DETOUR · +15 POWER',    unlockAt:10 },
+  { code:'M6', name:'THERMAL SIGHTLINE', desc:'LIVE DANTE A* SIGHTLINE', unlockAt:12 }
+];
+function edgeKey(a, b){ return a < b ? a + '-' + b : b + '-' + a; }
+function dist(ax, ay, bx, by){ var dx = bx - ax, dy = by - ay; return Math.sqrt(dx * dx + dy * dy); }
+function clamp(v, lo, hi){ return v < lo ? lo : (v > hi ? hi : v); }
+function lerp(a, b, t){ return a + (b - a) * t; }
+SUBS[6].souls = 22;
 
-function currentSub() { return subs[Math.min(17, game.step)]; }
-function leverPos(sub, side) { return { x: sub.x + (side === 'A' ? -190 : 190), y: sub.y + 150 }; }
-
-function throwLever() {
-  if (leverCooldown > 0) return;
-  leverCooldown = 18;
-  const sub = currentSub();
-  if (!sub || sub.state !== 'open') return;
-  for (const side of ['A', 'B']) {
-    const p = leverPos(sub, side);
-    if (Math.hypot(game.px - p.x, game.py - p.y) < 95) { settle(sub, side); return; }
+'use strict';
+/* Deterministic basin dressing: brine pools, salt speckle, rocks,
+   grass tufts, stepped cliff lines and power poles. Generated once,
+   drawn only where the camera can see. */
+var PROPS = (function(){
+  var r = rng(20261225), pools = [], rocks = [], tufts = [], cliffs = [], poles = [], speck = [], crates = [];
+  var i, x, y;
+  for (i = 0; i < 90; i++) pools.push({ x:r()*WORLD_W, y:r()*WORLD_H, rx:26+r()*58, ry:16+r()*34, a:r()*6.28 });
+  for (i = 0; i < 340; i++) rocks.push({ x:r()*WORLD_W, y:r()*WORLD_H, s:14+r()*30, a:r()*6.28 });
+  for (i = 0; i < 900; i++) tufts.push({ x:r()*WORLD_W, y:r()*WORLD_H, s:.7+r()*.8 });
+  for (i = 0; i < 2600; i++) speck.push({ x:r()*WORLD_W, y:r()*WORLD_H, s:1+r()*2.4, d:r() });
+  for (i = 0; i < 74; i++){
+    x = r()*WORLD_W; y = r()*WORLD_H;
+    cliffs.push({ x:x, y:y, len:150+r()*300, a:(r()<.5?0:1.57)+(r()-.5)*.35, steps:3+(r()*3|0) });
   }
-  game.message = 'STEP TO A LEVER — A POWERS THE OUTPOST · B RAISES THE DETOUR';
-  game.messageTicks = 160;
-}
-function settle(sub, side) {
-  sub.state = 'done'; sub.choice = side; game.resolved++;
-  if (side === 'A') {
-    game.souls += 22;
-    game.power = Math.min(120, game.power + 35);
-    game.message = '+22 SOULS · OUTPOST LIT · DANTE UNHINDERED';
-  } else {
-    const road = roads.find(e => e.includes(sub.i) && e.some(v => v !== sub.i && subs[v].state === 'open'));
-    if (road) blockedRoads.add(roadKey(road[0], road[1]));
-    game.message = 'DETOUR RAISED · DANTE +220m · OUTPOST DARK';
-  }
-  game.messageTicks = 220;
-  game.step++;
-  if (game.step >= 18) { game.ended = true; game.message = 'ALL 18 SUBSTATIONS CONNECTED'; }
-}
-
-// Seeded scenery scattered once across the basin.
-const lakes = [], boulders = [], tufts = [], poles = [];
-for (let i = 0; i < 34; i++) lakes.push({ x: 300 + rand() * 4800, y: 300 + rand() * 3000, rx: 120 + rand() * 260, ry: 60 + rand() * 130, rot: rand() * 3 });
-for (let i = 0; i < 420; i++) boulders.push({ x: rand() * WORLD_W, y: rand() * WORLD_H, s: 14 + rand() * 36 });
-for (let i = 0; i < 1600; i++) tufts.push({ x: rand() * WORLD_W, y: rand() * WORLD_H, s: 8 + rand() * 14 });
-for (const [a, b] of roads) for (let t = .25; t < 1; t += .25)
-  poles.push({ x: subs[a].x + (subs[b].x - subs[a].x) * t, y: subs[a].y + (subs[b].y - subs[a].y) * t });
-
-function roundRect(a, b, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(a + r, b);
-  ctx.arcTo(a + w, b, a + w, b + h, r); ctx.arcTo(a + w, b + h, a, b + h, r);
-  ctx.arcTo(a, b + h, a, b, r); ctx.arcTo(a, b, a + w, b, r);
-  ctx.closePath();
-}
-function tag(tx, ty, text, bg, fg, size) {
-  ctx.font = 'bold ' + (size || 17) + 'px Arial';
-  const w = ctx.measureText(text).width + 22;
-  ctx.fillStyle = bg; roundRect(tx - w / 2, ty - 15, w, 30, 8); ctx.fill();
-  ctx.lineWidth = 2; ctx.strokeStyle = '#1b212c'; ctx.stroke();
-  ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(text, tx, ty + 1);
-}
-
-function paintBasin(camX, camY) {
-  for (let c = 0; c < 6; c++) {
-    ctx.fillStyle = REGIONS[c].ground;
-    ctx.fillRect(c * 900 - camX, -camY, 900, WORLD_H);
-    ctx.fillStyle = REGIONS[c].patch;
-    for (let i = 0; i < 14; i++) {
-      const bx = c * 900 + ((i * 337) % 820), by = (i * 613) % 3400;
-      ctx.beginPath(); ctx.ellipse(bx - camX, by - camY, 190, 90, (i % 5) * .6, 0, TAU); ctx.fill();
+  for (i = 0; i < 90; i++) crates.push({ x:r()*WORLD_W, y:r()*WORLD_H, s:16+r()*18, a:r()*.8-.4 });
+  EDGES.forEach(function(e){
+    var a = SUBS[e[0]], b = SUBS[e[1]], n = Math.floor(dist(a.x,a.y,b.x,b.y)/420);
+    for (var k = 1; k < n; k++){
+      var t = k / n;
+      poles.push({ x:lerp(a.x,b.x,t)+46, y:lerp(a.y,b.y,t)-30 });
     }
+  });
+  return { pools:pools, rocks:rocks, tufts:tufts, cliffs:cliffs, poles:poles, speck:speck, crates:crates };
+})();
+
+function inView(x, y, cam, m){ return x > cam.x-m && x < cam.x+1340 && y > cam.y-m && y < cam.y+780; }
+
+function drawGround(ctx, cam){
+  ctx.fillStyle = '#e6ddcb'; ctx.fillRect(0, 0, 1280, 720);
+  REGIONS.forEach(function(rg){
+    ctx.fillStyle = rg.ground;
+    ctx.fillRect(rg.x-cam.x, rg.y-cam.y, rg.w, rg.h);
+  });
+  /* soft biome patches so region borders never read as hard rectangles */
+  var r = rng(777);
+  for (var i = 0; i < 240; i++){
+    var x = r()*WORLD_W, y = r()*WORLD_H, rad = 120 + r()*330;
+    if (!inView(x, y, cam, 420)) continue;
+    ctx.fillStyle = regionAt(x, y).patch; ctx.globalAlpha = .34;
+    ctx.beginPath(); ctx.ellipse(x-cam.x, y-cam.y, rad, rad*.55, r()*3, 0, 6.29); ctx.fill();
   }
-  // Cliff strata with cast shadow faces.
-  for (let i = 0; i < 46; i++) {
-    const cx = (i * 887) % WORLD_W - camX, cy = (i * 1291) % WORLD_H - camY;
-    if (cx < -420 || cx > 2200 || cy < -260 || cy > 1280) continue;
-    const w = 180 + (i % 5) * 70;
-    ctx.fillStyle = 'rgba(27,33,44,.20)';
-    ctx.beginPath(); ctx.moveTo(cx + 26, cy + 34); ctx.lineTo(cx + w + 26, cy + 34);
-    ctx.lineTo(cx + w - 40, cy + 64); ctx.lineTo(cx - 40, cy + 64); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#c8b691';
-    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + w, cy);
-    ctx.lineTo(cx + w - 46, cy + 34); ctx.lineTo(cx - 46, cy + 34); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(27,33,44,.55)'; ctx.lineWidth = 2.5; ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,248,230,.8)';
-    ctx.beginPath(); ctx.moveTo(cx + 8, cy + 8); ctx.lineTo(cx + w - 8, cy + 8); ctx.stroke();
-    ctx.strokeStyle = 'rgba(120,100,70,.6)';
-    ctx.beginPath(); ctx.moveTo(cx + 2, cy + 20); ctx.lineTo(cx + w - 2, cy + 20); ctx.stroke();
-  }
-  // Crystalline salt polygons and cracks.
-  ctx.strokeStyle = 'rgba(150,135,105,.45)'; ctx.lineWidth = 2;
-  for (let i = 0; i < 90; i++) {
-    const cx = (i * 613) % WORLD_W - camX, cy = (i * 977) % WORLD_H - camY;
-    if (cx < -160 || cx > 1940 || cy < -160 || cy > 1160) continue;
-    const r = 34 + (i % 4) * 16;
+  ctx.globalAlpha = 1;
+  PROPS.speck.forEach(function(p){
+    if (!inView(p.x, p.y, cam, 10)) return;
+    ctx.fillStyle = p.d < .5 ? 'rgba(120,105,80,.20)' : 'rgba(255,252,240,.5)';
+    if (p.d > .93){ ctx.fillStyle='rgba(217,119,6,.55)'; ctx.fillRect(p.x-cam.x, p.y-cam.y, 9, 3); } else ctx.fillRect(p.x-cam.x, p.y-cam.y, p.s, p.s);
+  });
+  PROPS.pools.forEach(function(p){
+    if (!inView(p.x, p.y, cam, 320)) return;
+    var x = p.x-cam.x, y = p.y-cam.y;
+    ctx.fillStyle = 'rgba(240,234,216,.85)';
+    ctx.beginPath(); ctx.ellipse(x, y, p.rx+12, p.ry+9, p.a, 0, 6.29); ctx.fill();
+    var g = ctx.createRadialGradient(x, y, 4, x, y, p.rx);
+    g.addColorStop(0, '#2bb3c6'); g.addColorStop(1, '#12879e');
+    ctx.fillStyle = g;
     ctx.beginPath();
-    for (let k = 0; k < 6; k++) {
-      const a = k * TAU / 6 + i, px = cx + Math.cos(a) * r, py = cy + Math.sin(a) * r * .62;
-      k ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
-    }
-    ctx.closePath(); ctx.stroke();
-  }
-  // Fine salt speckle and wind streaks for a worked, dusty basin floor.
-  for (let i = 0; i < 2600; i++) {
-    const sx = (i * 389) % WORLD_W - camX, sy = (i * 571) % WORLD_H - camY;
-    if (sx < -10 || sx > 1800 || sy < -10 || sy > 1030) continue;
-    ctx.fillStyle = i % 3 ? 'rgba(255,252,240,.5)' : 'rgba(140,120,90,.35)';
-    ctx.fillRect(sx, sy, 3 + (i % 4), 2);
-  }
-  ctx.strokeStyle = 'rgba(255,250,235,.35)'; ctx.lineWidth = 5;
-  for (let i = 0; i < 70; i++) {
-    const sx = (i * 811) % WORLD_W - camX, sy = (i * 463) % WORLD_H - camY;
-    if (sx < -220 || sx > 2000 || sy < -60 || sy > 1080) continue;
-    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(sx + 90, sy - 14, sx + 190, sy + 4); ctx.stroke();
-  }
-  ctx.strokeStyle = 'rgba(120,105,80,.35)';
-  for (let i = 0; i < 130; i++) {
-    const cx = (i * 733) % WORLD_W - camX, cy = (i * 1049) % WORLD_H - camY;
-    if (cx < -200 || cx > 1980 || cy < -200 || cy > 1120) continue;
-    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + 70, cy + 26); ctx.lineTo(cx + 130, cy + 8); ctx.stroke();
-  }
-  // Brine lakes with a pale salt rim.
-  for (const lake of lakes) {
-    const lx = lake.x - camX, ly = lake.y - camY;
-    if (lx < -420 || lx > 1950 || ly < -300 || ly > 1150) continue;
-    ctx.save(); ctx.translate(lx, ly); ctx.rotate(lake.rot);
-    ctx.fillStyle = '#f4ecd8';
-    ctx.beginPath(); ctx.ellipse(4, 6, lake.rx + 14, lake.ry + 12, 0, 0, TAU); ctx.fill();
-    const grad = ctx.createLinearGradient(-lake.rx, 0, lake.rx, 0);
-    grad.addColorStop(0, '#37c8d8'); grad.addColorStop(1, '#1599b8');
-    ctx.fillStyle = grad;
-    ctx.beginPath(); ctx.ellipse(0, 0, lake.rx, lake.ry, 0, 0, TAU); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 3; ctx.setLineDash([4, 14]);
-    ctx.beginPath(); ctx.ellipse(0, 0, lake.rx - 16, lake.ry - 12, 0, 0, TAU); ctx.stroke();
-    ctx.setLineDash([]); ctx.restore();
-  }
-  // Haul roads; a raised detour gate bars its road with hazard stripes.
-  for (const [a, b] of roads) {
-    const ax = subs[a].x - camX, ay = subs[a].y - camY, bx = subs[b].x - camX, by = subs[b].y - camY;
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = '#8d8578'; ctx.lineWidth = 54;
-    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
-    ctx.strokeStyle = '#a79d8c'; ctx.lineWidth = 46;
-    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,250,235,.8)'; ctx.lineWidth = 3; ctx.setLineDash([26, 30]);
-    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.setLineDash([]);
-    if (blockedRoads.has(roadKey(a, b))) {
-      const mx = (ax + bx) / 2, my = (ay + by) / 2;
-      ctx.fillStyle = '#f59e0b'; roundRect(mx - 46, my - 16, 92, 32, 6); ctx.fill();
-      ctx.strokeStyle = '#1b212c'; ctx.lineWidth = 3; ctx.stroke();
-      ctx.fillStyle = '#1b212c';
-      for (let i = -3; i < 4; i++) ctx.fillRect(mx + i * 13 - 3, my - 16, 6, 32);
-    }
-  }
-  // Cable trenches and poles beside the roads.
-  ctx.strokeStyle = 'rgba(27,33,44,.55)'; ctx.lineWidth = 5;
-  for (const [a, b] of roads) {
-    ctx.beginPath();
-    ctx.moveTo(subs[a].x - camX, subs[a].y + 40 - camY);
-    ctx.lineTo(subs[b].x - camX, subs[b].y + 40 - camY);
-    ctx.stroke();
-  }
-  for (const pole of poles) {
-    const px = pole.x - camX, py = pole.y - camY;
-    if (px < -60 || px > 1850 || py < -60 || py > 1080) continue;
-    ctx.strokeStyle = '#4a4238'; ctx.lineWidth = 5;
-    ctx.beginPath(); ctx.moveTo(px, py + 22); ctx.lineTo(px, py - 30); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(px - 20, py - 24); ctx.lineTo(px + 20, py - 24); ctx.stroke();
-  }
-  ctx.strokeStyle = '#6d7a4a'; ctx.lineWidth = 3;
-  for (const tuft of tufts) {
-    const gx = tuft.x - camX, gy = tuft.y - camY;
-    if (gx < -30 || gx > 1820 || gy < -30 || gy > 1050) continue;
-    ctx.beginPath();
-    ctx.moveTo(gx, gy); ctx.lineTo(gx - 5, gy - tuft.s);
-    ctx.moveTo(gx, gy); ctx.lineTo(gx + 2, gy - tuft.s - 4);
-    ctx.moveTo(gx, gy); ctx.lineTo(gx + 7, gy - tuft.s + 2);
-    ctx.stroke();
-  }
-  for (const rock of boulders) {
-    const rx = rock.x - camX, ry = rock.y - camY;
-    if (rx < -80 || rx > 1870 || ry < -80 || ry > 1100) continue;
-    ctx.fillStyle = 'rgba(27,33,44,.25)';
-    ctx.beginPath(); ctx.ellipse(rx + 8, ry + rock.s * .55, rock.s, rock.s * .32, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#b8ab90';
-    ctx.beginPath();
-    ctx.moveTo(rx - rock.s, ry + rock.s * .5);
-    ctx.lineTo(rx - rock.s * .3, ry - rock.s * .7);
-    ctx.lineTo(rx + rock.s * .6, ry - rock.s * .4);
-    ctx.lineTo(rx + rock.s, ry + rock.s * .5);
+    ctx.moveTo(x-p.rx, y); ctx.lineTo(x-p.rx*.3, y-p.ry); ctx.lineTo(x+p.rx*.55, y-p.ry*.7);
+    ctx.lineTo(x+p.rx, y+p.ry*.25); ctx.lineTo(x+p.rx*.25, y+p.ry); ctx.lineTo(x-p.rx*.55, y+p.ry*.8);
     ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#1b212c'; ctx.lineWidth = 2.5; ctx.stroke();
-  }
+    ctx.fillStyle='rgba(20,120,140,.8)';
+    for (var q=0;q<26;q++){ var aa=q/26*6.29; ctx.fillRect(x+Math.cos(aa)*(p.rx+8)-2, y+Math.sin(aa)*(p.ry+7)-2, 4, 4); }
+  });
 }
 
-function paintOutpost(sub, camX, camY) {
-  const ox = sub.x + 330 - camX, oy = sub.y - 190 - camY;
-  if (ox < -260 || ox > 2050 || oy < -260 || oy > 1180) return;
-  const lit = sub.choice === 'A', dark = sub.choice === 'B';
-  ctx.fillStyle = 'rgba(27,33,44,.25)';
-  ctx.beginPath(); ctx.ellipse(ox + 10, oy + 52, 120, 26, 0, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#cbbfa5';
-  ctx.beginPath(); ctx.ellipse(ox, oy + 46, 118, 30, 0, 0, TAU); ctx.fill();
-  ctx.strokeStyle = '#1b212c'; ctx.lineWidth = 2.5; ctx.stroke();
-  ctx.fillStyle = dark ? '#5a5348' : lit ? '#fff3d6' : '#efe6d2';
-  ctx.beginPath(); ctx.arc(ox, oy + 44, 74, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.strokeStyle = 'rgba(27,33,44,.5)';
-  ctx.beginPath(); ctx.arc(ox, oy + 44, 50, Math.PI, 0); ctx.stroke();
-  ctx.fillStyle = lit ? '#ffd166' : dark ? '#333' : '#8a7f68';
-  roundRect(ox - 16, oy + 8, 32, 36, 6); ctx.fill();
-  ctx.strokeStyle = '#1b212c'; ctx.stroke();
-  const tx = ox + 104, ty = oy - 6;
-  ctx.strokeStyle = '#3c4654'; ctx.lineWidth = 5;
-  ctx.beginPath(); ctx.moveTo(tx, ty + 56); ctx.lineTo(tx, ty - 34); ctx.stroke();
-  ctx.lineWidth = 4;
-  for (let i = 0; i < 3; i++) {
-    const a = game.tick * .05 + i * TAU / 3;
-    ctx.beginPath(); ctx.moveTo(tx, ty - 34);
-    ctx.lineTo(tx + Math.cos(a) * 34, ty - 34 + Math.sin(a) * 34); ctx.stroke();
-  }
-  if (dark) {
-    ctx.fillStyle = 'rgba(40,40,44,.55)';
-    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(ox - 30 + i * 22, oy - 52 - i * 16, 16 + i * 5, 0, TAU); ctx.fill(); }
-  }
-  tag(ox, oy - 58, dark ? 'OUTPOST DARK' : lit ? 'OUTPOST LIT' : 'OUTPOST',
-      dark ? '#3a3f47' : '#fff8e8', dark ? '#fff' : '#1b212c', 15);
-}
-
-function paintSubstation(sub, camX, camY) {
-  const gx = sub.x - camX, gy = sub.y - camY;
-  if (gx < -340 || gx > 2120 || gy < -340 || gy > 1260) return;
-  const active = currentSub() && sub.i === currentSub().i && sub.state === 'open';
-  ctx.fillStyle = 'rgba(27,33,44,.28)';
-  ctx.beginPath(); ctx.ellipse(gx + 12, gy + 66, 128, 28, 0, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#b9b2a2'; roundRect(gx - 118, gy - 58, 236, 128, 14); ctx.fill();
-  ctx.strokeStyle = '#1b212c'; ctx.lineWidth = 3; ctx.stroke();
-  ctx.fillStyle = '#9d9687'; roundRect(gx - 118, gy + 44, 236, 26, 10); ctx.fill();
-  ctx.fillStyle = sub.state === 'stripped' ? '#4a3436' : '#39424f';
-  roundRect(gx - 52, gy - 44, 104, 84, 10); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = sub.state === 'stripped' ? '#e63946' : '#ffd166';
-  for (let i = -1; i < 2; i++) {
-    ctx.beginPath(); ctx.arc(gx + i * 34, gy - 58, 13, 0, TAU); ctx.fill();
-    ctx.strokeStyle = '#1b212c'; ctx.lineWidth = 2.5; ctx.stroke();
-  }
-  ctx.fillStyle = '#fff'; ctx.font = 'bold 19px Arial'; ctx.textAlign = 'center';
-  ctx.fillText('S' + String(sub.i + 1).padStart(2, '0'), gx, gy + 8);
-  if (active) {
-    ctx.strokeStyle = '#0ea5e9'; ctx.lineWidth = 5; ctx.setLineDash([14, 10]);
-    ctx.beginPath(); ctx.arc(gx, gy + 4, 150 + Math.sin(game.tick * .12) * 6, 0, TAU); ctx.stroke();
+function drawRoads(ctx, cam, blocked){
+  function pass(width, style, dash){
+    ctx.lineWidth = width; ctx.strokeStyle = style; ctx.lineCap = 'round';
+    ctx.setLineDash(dash || []);
+    EDGES.forEach(function(e){
+      var a = SUBS[e[0]], b = SUBS[e[1]];
+      ctx.beginPath(); ctx.moveTo(a.x-cam.x, a.y-cam.y); ctx.lineTo(b.x-cam.x, b.y-cam.y); ctx.stroke();
+    });
     ctx.setLineDash([]);
   }
-  for (const side of ['A', 'B']) {
-    const p = leverPos(sub, side), px = p.x - camX, py = p.y - camY;
-    const colour = side === 'A' ? '#0ea5e9' : '#f59e0b';
-    const chosen = sub.choice === side;
-    ctx.strokeStyle = colour; ctx.lineWidth = 8;
-    ctx.beginPath(); ctx.moveTo(gx, gy + 40); ctx.lineTo(px, py); ctx.stroke();
-    ctx.fillStyle = '#39424f'; roundRect(px - 42, py - 26, 84, 56, 10); ctx.fill();
-    ctx.strokeStyle = '#1b212c'; ctx.lineWidth = 3; ctx.stroke();
-    ctx.fillStyle = chosen ? '#7cfc9a' : colour;
-    ctx.beginPath(); ctx.arc(px, py - 14, 20, 0, TAU); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = '#1b212c'; ctx.lineWidth = 7;
-    ctx.beginPath(); ctx.moveTo(px, py + 16); ctx.lineTo(px + (chosen ? 22 : -16), py - 24); ctx.stroke();
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 20px Arial'; ctx.fillText(side, px, py + 22);
-  }
-  paintOutpost(sub, camX, camY);
-}
-
-function paintMira(camX, camY) {
-  const hx = game.px - camX, hy = game.py - camY;
-  const bob = Math.sin(game.tick * .35) * 3;
-  ctx.fillStyle = 'rgba(27,33,44,.35)';
-  ctx.beginPath(); ctx.ellipse(hx + 6, hy + 34, 30, 10, 0, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#20303f';
-  ctx.beginPath();
-  ctx.moveTo(hx - 20, hy + 32); ctx.lineTo(hx - 12, hy - 16 + bob);
-  ctx.lineTo(hx + 14, hy - 16 + bob); ctx.lineTo(hx + 22, hy + 32);
-  ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = '#10161f'; ctx.lineWidth = 3; ctx.stroke();
-  ctx.fillStyle = '#f2b33d';
-  ctx.beginPath(); ctx.arc(hx, hy - 30 + bob, 21, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#ffe1b0';
-  ctx.beginPath(); ctx.arc(hx, hy - 24 + bob, 13, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#0ea5e9'; roundRect(hx + 16, hy - 14 + bob, 13, 34, 6); ctx.fill();
-  ctx.strokeStyle = '#10161f'; ctx.stroke();
-  tag(hx - 58, hy - 40, 'MIRA', '#fff8e8', '#1b212c', 16);
-}
-
-function paintDante(camX, camY) {
-  const d = game.dante, dx = d.x - camX, dy = d.y - camY;
-  const target = subs[d.target];
-  ctx.strokeStyle = 'rgba(230,57,70,.85)'; ctx.lineWidth = 4; ctx.setLineDash([12, 12]);
-  ctx.beginPath(); ctx.moveTo(dx, dy); ctx.lineTo(target.x - camX, target.y - camY); ctx.stroke();
-  ctx.setLineDash([]);
-  const aim = Math.atan2(target.y - d.y, target.x - d.x);
-  ctx.fillStyle = 'rgba(230,57,70,.16)';
-  ctx.beginPath(); ctx.moveTo(dx, dy); ctx.arc(dx, dy, 190, aim - .42, aim + .42); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = 'rgba(27,33,44,.4)';
-  ctx.beginPath(); ctx.ellipse(dx + 10, dy + 52, 86, 20, 0, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#2b2f36'; roundRect(dx - 78, dy + 18, 156, 42, 18); ctx.fill();
-  ctx.strokeStyle = '#10161f'; ctx.lineWidth = 3; ctx.stroke();
-  ctx.fillStyle = '#8a8f98';
-  for (let i = -3; i < 4; i++) { ctx.beginPath(); ctx.arc(dx + i * 21, dy + 39, 9, 0, TAU); ctx.fill(); }
-  ctx.fillStyle = '#23272e'; roundRect(dx - 62, dy - 42, 124, 66, 12); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#7a1f1a'; roundRect(dx - 40, dy - 30, 80, 30, 8); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,120,90,.7)'; ctx.lineWidth = 2;
-  for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(dx - 34 + i * 20, dy - 28); ctx.lineTo(dx - 34 + i * 20, dy - 2); ctx.stroke(); }
-  ctx.fillStyle = '#39424f'; roundRect(dx + 42, dy - 66, 26, 34, 6); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = 'rgba(40,40,44,.6)';
-  for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(dx + 56 + i * 18, dy - 84 - i * 20, 15 + i * 6, 0, TAU); ctx.fill(); }
-  ctx.fillStyle = '#d7dde6';
-  for (let i = 0; i < 5; i++) {
-    ctx.beginPath();
-    ctx.moveTo(dx - 84, dy - 28 + i * 16);
-    ctx.lineTo(dx - 112, dy - 20 + i * 16);
-    ctx.lineTo(dx - 84, dy - 12 + i * 16);
-    ctx.fill();
-  }
-  tag(dx, dy - 104, 'HARVESTER DANTE', '#c81f2e', '#fff', 17);
-}
-
-function danteDistance() {
-  const sub = currentSub();
-  if (!sub) return 0;
-  return Math.max(9, Math.round(Math.hypot(game.dante.x - sub.x, game.dante.y - sub.y) / 18));
-}
-
-function paintHud(heroText) {
-  ctx.fillStyle = '#20242c'; ctx.fillRect(0, 0, 1280, 52);
-  ctx.fillStyle = '#f59e0b'; ctx.fillRect(0, 52, 1280, 4);
-  const sub = currentSub();
-  ctx.textBaseline = 'middle';
-  tag(96, 26, '● ' + (sub ? REGIONS[sub.region].name : 'BASIN SAVED'), '#2b313c', '#7dd3fc', 14);
-  ctx.textAlign = 'left';
-  ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 15px Arial'; ctx.fillText('GRID', 228, 27);
-  ctx.fillStyle = '#fff'; ctx.font = 'bold 24px Arial';
-  ctx.fillText(String(game.resolved).padStart(2, '0') + '/18', 290, 27);
-  // One giant hero verdict, two supporting counters only.
-  ctx.fillStyle = '#c81f2e'; roundRect(545, 0, 190, 52, 0); ctx.fill();
-  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = 'bold 15px Arial';
-  ctx.fillText(heroText.includes('/') ? 'GRID' : 'DANTE', 592, 28);
-  ctx.fillStyle = '#ffd166'; ctx.font = 'bold 34px Arial';
-  ctx.fillText(heroText.replace('DANTE ', ''), 672, 28);
-  ctx.textAlign = 'right';
-  ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 15px Arial'; ctx.fillText('SOULS', 1006, 27);
-  ctx.fillStyle = '#fff'; ctx.font = 'bold 24px Arial'; ctx.fillText(game.souls, 1062, 27);
-  tag(1148, 26, 'M  ATLAS', '#2b313c', '#fff', 15);
-  tag(1236, 26, 'V  SFX', '#2b313c', '#fff', 15);
-  if (game.messageTicks > 0) tag(640, 690, game.message, '#20242c', '#fff', 18);
-}
-
-function paintChoiceTags(camX, camY) {
-  const sub = currentSub();
-  if (!sub || sub.state !== 'open' || game.mode !== 'play') return;
-  const a = leverPos(sub, 'A'), b = leverPos(sub, 'B');
-  tag(a.x - camX, a.y - camY - 72, '[E] POWER OUTPOST  +22 SOULS', '#0b3b4d', '#fff', 18);
-  tag(b.x - camX, b.y - camY - 72, 'B · DETOUR +220m', '#7a4a00', '#fff', 18);
-}
-
-function paintAtlas() {
-  ctx.fillStyle = '#e9e1cf'; ctx.fillRect(0, 56, 1280, 664);
-  for (let c = 0; c < 6; c++) {
-    ctx.fillStyle = REGIONS[c].ground; ctx.fillRect(20 + c * 148, 120, 148, 500);
-    ctx.fillStyle = '#1b212c'; ctx.font = 'bold 13px Arial'; ctx.textAlign = 'center';
-    ctx.fillText(REGIONS[c].name.split(' ').slice(0, 2).join(' '), 94 + c * 148, 140);
-  }
-  const ax = v => 60 + v / WORLD_W * 880;
-  const ay = v => 150 + v / WORLD_H * 450;
-  ctx.strokeStyle = '#8d8578'; ctx.lineWidth = 7; ctx.lineCap = 'round';
-  for (const [a, b] of roads) {
-    ctx.beginPath(); ctx.moveTo(ax(subs[a].x), ay(subs[a].y));
-    ctx.lineTo(ax(subs[b].x), ay(subs[b].y)); ctx.stroke();
-  }
-  for (const sub of subs) {
-    ctx.fillStyle = sub.state === 'done' ? (sub.choice === 'A' ? '#0ea5e9' : '#f59e0b')
-                  : sub.state === 'stripped' ? '#e63946' : '#fff';
-    ctx.beginPath(); ctx.arc(ax(sub.x), ay(sub.y), 17, 0, TAU); ctx.fill();
-    ctx.strokeStyle = '#1b212c'; ctx.lineWidth = 3; ctx.stroke();
-    ctx.fillStyle = '#1b212c'; ctx.font = 'bold 13px Arial'; ctx.textAlign = 'center';
-    ctx.fillText(sub.i + 1, ax(sub.x), ay(sub.y) + 1);
-  }
-  ctx.fillStyle = '#f2b33d';
-  ctx.beginPath(); ctx.arc(ax(game.px), ay(game.py), 11, 0, TAU); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#e63946';
-  ctx.beginPath(); ctx.arc(ax(game.dante.x), ay(game.dante.y), 13, 0, TAU); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#20242c'; roundRect(950, 96, 310, 560, 16); ctx.fill();
-  ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.font = 'bold 24px Arial';
-  ctx.fillText('6 FIELD MODULES', 976, 132);
-  MODULES.forEach((name, i) => {
-    ctx.fillStyle = i < game.modules ? '#38bdf8' : '#475569';
-    roundRect(976, 156 + i * 52, 258, 40, 10); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 15px Arial';
-    ctx.fillText((i + 1) + '  ' + name + (i < game.modules ? '  ✓' : '  LOCKED'), 990, 177 + i * 52);
+  pass(50, '#7c766a');
+  pass(43, '#9d978a');
+  pass(3, 'rgba(70,64,54,.55)', [16, 14]);
+  /* bollard-blocked edges get a warm wash so the detour reads at a glance */
+  ctx.lineWidth = 43; ctx.strokeStyle = 'rgba(245,158,11,.20)'; ctx.lineCap = 'round';
+  EDGES.forEach(function(e){
+    if (!blocked[edgeKey(e[0], e[1])]) return;
+    var a = SUBS[e[0]], b = SUBS[e[1]];
+    ctx.beginPath(); ctx.moveTo(a.x-cam.x, a.y-cam.y); ctx.lineTo(b.x-cam.x, b.y-cam.y); ctx.stroke();
   });
-  ctx.font = 'bold 19px Arial'; ctx.fillStyle = '#ffd166';
-  ctx.fillText('18 SUBSTATIONS', 976, 500);
-  ctx.fillText('4 ENDINGS', 976, 536);
-  ctx.fillStyle = '#cbd5e1'; ctx.font = '16px Arial';
-  ctx.fillText('Whole Network · Kind Peace', 976, 570);
-  ctx.fillText('Split Basin · Harvester Wins', 976, 598);
-  paintHud(game.resolved + '/18');
 }
 
-function frame() {
-  game.tick++;
-  if (leverCooldown > 0) leverCooldown--;
-  if (game.messageTicks > 0) game.messageTicks--;
-  if (game.mode === 'play' && !game.atlas) {
-    const vx = (held.d || held.arrowright ? 1 : 0) - (held.a || held.arrowleft ? 1 : 0);
-    const vy = (held.s || held.arrowdown ? 1 : 0) - (held.w || held.arrowup ? 1 : 0);
-    const mag = Math.hypot(vx, vy);
-    if (mag) {
-      game.px += vx / mag * 6.4;
-      game.py += vy / mag * 6.4;
-      game.facing = Math.atan2(vy, vx);
+function drawCliffs(ctx, cam){
+  PROPS.cliffs.forEach(function(c){
+    if (!inView(c.x, c.y, cam, 380)) return;
+    var dx = Math.cos(c.a), dy = Math.sin(c.a), px = -dy, py = dx;
+    var n = Math.floor(c.len / 10);
+    for (var k = 0; k <= n; k++){
+      var tt = k / n, wob = Math.sin(tt*7 + c.x*.01) * 34;
+      var x = c.x-cam.x + dx*c.len*tt + px*wob, y = c.y-cam.y + dy*c.len*tt + py*wob;
+      ctx.fillStyle = 'rgba(40,44,52,.35)';
+      ctx.fillRect(x-7, y+4, 15, 9);
+      ctx.fillStyle = k % 2 ? '#4b5563' : '#5b6675';
+      ctx.fillRect(x-7, y-6, 15, 12);
+      ctx.fillStyle = '#7d8896'; ctx.fillRect(x-7, y-6, 15, 4);
     }
-    game.px = Math.max(60, Math.min(WORLD_W - 60, game.px));
-    game.py = Math.max(60, Math.min(WORLD_H - 60, game.py));
-    const sub = currentSub();
-    if (sub) {
-      game.dante.target = sub.i;
-      const dx = sub.x - game.dante.x, dy = sub.y - game.dante.y;
-      const dd = Math.hypot(dx, dy);
-      if (dd > 520) { game.dante.x += dx / dd * 1.5; game.dante.y += dy / dd * 1.5; }
+  });
+}
+
+function drawScatter(ctx, cam){
+  PROPS.tufts.forEach(function(t){
+    if (!inView(t.x, t.y, cam, 20)) return;
+    var x = t.x-cam.x, y = t.y-cam.y;
+    ctx.strokeStyle = '#5d6b4a'; ctx.lineWidth = 2;
+    for (var k = -2; k <= 2; k++){
+      ctx.beginPath(); ctx.moveTo(x+k*3, y); ctx.lineTo(x+k*5, y-11*t.s); ctx.stroke();
+    }
+  });
+  PROPS.crates.forEach(function(c){
+    if (!inView(c.x, c.y, cam, 60)) return;
+    ctx.save(); ctx.translate(c.x-cam.x, c.y-cam.y); ctx.rotate(c.a);
+    ctx.fillStyle = 'rgba(60,50,38,.25)'; ctx.fillRect(-c.s/2+4, -c.s/2+6, c.s, c.s*.7);
+    ctx.fillStyle = '#6b7280'; ctx.fillRect(-c.s/2, -c.s/2, c.s, c.s*.7);
+    ctx.strokeStyle = '#374151'; ctx.lineWidth = 2; ctx.strokeRect(-c.s/2, -c.s/2, c.s, c.s*.7);
+    ctx.restore();
+  });
+  PROPS.rocks.forEach(function(rk){
+    if (!inView(rk.x, rk.y, cam, 70)) return;
+    var x = rk.x-cam.x, y = rk.y-cam.y, s = rk.s;
+    ctx.fillStyle = 'rgba(60,50,38,.28)';
+    ctx.beginPath(); ctx.ellipse(x+5, y+s*.34, s*.85, s*.3, 0, 0, 6.29); ctx.fill();
+    ctx.fillStyle = '#b6b0a2';
+    ctx.beginPath();
+    ctx.moveTo(x-s, y+s*.3); ctx.lineTo(x-s*.35, y-s*.62); ctx.lineTo(x+s*.45, y-s*.5);
+    ctx.lineTo(x+s, y+s*.28); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#d6d0c0';
+    ctx.beginPath();
+    ctx.moveTo(x-s*.35, y-s*.62); ctx.lineTo(x+s*.45, y-s*.5); ctx.lineTo(x+s*.1, y+s*.05);
+    ctx.lineTo(x-s*.55, y+s*.02); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#5b564a'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x-s, y+s*.3); ctx.lineTo(x-s*.35, y-s*.62); ctx.lineTo(x+s*.45, y-s*.5);
+    ctx.lineTo(x+s, y+s*.28); ctx.closePath(); ctx.stroke();
+  });
+  PROPS.poles.forEach(function(p){
+    if (!inView(p.x, p.y, cam, 60)) return;
+    var x = p.x-cam.x, y = p.y-cam.y;
+    ctx.strokeStyle = '#3f4753'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y-46); ctx.stroke();
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(x-17, y-42); ctx.lineTo(x+17, y-42); ctx.stroke();
+  });
+}
+
+'use strict';
+/* Simulation: Mira runs, DANTE routes on the road graph, sockets
+   resolve substations, bollards cut graph edges. */
+var S = null;
+function freshState(){
+  SUBS.forEach(function(s){ s.state = 'open'; s.choice = null; s.strip = 0; });
+  return {
+    mode:'start', time:0, px:SUBS[0].x-260, py:SUBS[0].y+190,
+    face:1, walk:0, moving:false, dash:0, charges:3, maxCharges:3,
+    souls:0, power:78, secured:0, stripped:0, blocked:{}, atlas:false,
+    dante:{ x:SUBS[4].x, y:SUBS[4].y, node:4, path:[], target:3, stall:0, angle:0 },
+    heroOverride:null, step:1, muted:false, ended:false, flash:0, msg:''
+  };
+}
+function socketPos(sub, which){
+  return which === 'A' ? { x:sub.x-52, y:sub.y+82 } : { x:sub.x+132, y:sub.y+62 };
+}
+function domePos(sub){ var d = sub.dome || [238,-158]; return { x:sub.x+d[0], y:sub.y+d[1] }; }
+
+/* Dijkstra over substation nodes; bollarded edges are cut, so a Socket B
+   throw visibly reroutes DANTE onto the long way round. */
+function findRoute(from, blocked){
+  var distTo = {}, prev = {}, seen = {}, i;
+  SUBS.forEach(function(s){ distTo[s.id] = Infinity; });
+  distTo[from] = 0;
+  for (i = 0; i < SUBS.length; i++){
+    var u = -1, best = Infinity;
+    SUBS.forEach(function(s){ if (!seen[s.id] && distTo[s.id] < best){ best = distTo[s.id]; u = s.id; } });
+    if (u < 0) break;
+    seen[u] = true;
+    EDGES.forEach(function(e){
+      var v = e[0] === u ? e[1] : (e[1] === u ? e[0] : -1);
+      if (v < 0 || blocked[edgeKey(u, v)]) return;
+      var w = dist(SUBS[u].x, SUBS[u].y, SUBS[v].x, SUBS[v].y);
+      if (distTo[u] + w < distTo[v]){ distTo[v] = distTo[u] + w; prev[v] = u; }
+    });
+  }
+  return { distTo:distTo, prev:prev };
+}
+function routeTo(from, to, blocked){
+  var r = findRoute(from, blocked);
+  if (!isFinite(r.distTo[to])) return null;
+  var path = [to], cur = to;
+  while (cur !== from){ cur = r.prev[cur]; if (cur === undefined) return null; path.unshift(cur); }
+  return path;
+}
+function nearestNode(x, y){
+  var best = 0, bd = Infinity;
+  SUBS.forEach(function(s){ var d = dist(x, y, s.x, s.y); if (d < bd){ bd = d; best = s.id; } });
+  return best;
+}
+function solveAll(){
+  var ok = 0;
+  SUBS.forEach(function(s){ if (routeTo(0, s.id, {})) ok++; });
+  return ok;
+}
+function danteTarget(){
+  var from = nearestNode(S.dante.x, S.dante.y);
+  var r = findRoute(from, S.blocked), best = -1, bd = Infinity;
+  SUBS.forEach(function(s){
+    if (s.state === 'open' && r.distTo[s.id] < bd){ bd = r.distTo[s.id]; best = s.id; }
+  });
+  return best;
+}
+function repathDante(){
+  var t = danteTarget();
+  S.dante.target = t;
+  if (t < 0){ S.dante.path = []; return; }
+  var from = nearestNode(S.dante.x, S.dante.y);
+  S.dante.path = routeTo(from, t, S.blocked) || [];
+}
+function resolveSocket(sub, which){
+  if (sub.state !== 'open') return false;
+  sub.state = 'secured'; sub.choice = which; S.secured++;
+  if (which === 'A'){
+    S.souls += sub.souls; S.power = Math.min(100, S.power + 35);
+    S.charges = Math.min(S.maxCharges, S.charges + 1);
+    S.msg = '+' + sub.souls + ' SOULS · +35 PWR';
+  } else {
+    /* cut the road edge leaving this substation toward DANTE's side */
+    var cut = null, bd = Infinity;
+    EDGES.forEach(function(e){
+      if (e[0] !== sub.id && e[1] !== sub.id) return;
+      var other = SUBS[e[0] === sub.id ? e[1] : e[0]];
+      var d = dist(other.x, other.y, S.dante.x, S.dante.y);
+      if (d < bd){ bd = d; cut = e; }
+    });
+    if (cut) S.blocked[edgeKey(cut[0], cut[1])] = true;
+    S.msg = 'BOLLARDS UP · +220m';
+    repathDante();
+  }
+  if (S.secured >= 2) S.maxCharges = 4;
+  S.flash = .45;
+  checkEnd();
+  return true;
+}
+function stripSub(sub){
+  sub.state = 'stripped'; S.stripped++;
+  S.msg = sub.code + ' STRIPPED BY DANTE';
+  S.flash = .45;
+  repathDante();
+  checkEnd();
+}
+function checkEnd(){
+  if (S.ended) return;
+  if (S.secured + S.stripped < 18 && S.stripped < 7) return;
+  S.ended = true; S.mode = 'end';
+  var title, desc;
+  if (S.stripped >= 7){ title = 'BASIN STRIPPED'; desc = 'DANTE overran ' + S.stripped + ' substations across the salt basin before the trunk line could hold.'; }
+  else if (S.stripped === 0){ title = 'GRID WHOLE'; desc = 'All 18 substations held. Every dome on the basin burns bright tonight.'; }
+  else if (S.souls >= 260){ title = 'PEACE, PAID FOR'; desc = 'The line held and the domes stayed lit, at the price of the roads you closed.'; }
+  else { title = 'BASIN SPLIT'; desc = 'The grid survives in pieces. Dark domes mark every detour you bought.'; }
+  var k = document.getElementById('end-kicker');
+  k.textContent = (S.stripped>=7?'GRID COLLAPSE · ':'') + S.stripped + ' STRIPPED';
+  document.getElementById('end-title').textContent = title;
+  document.getElementById('end-desc').textContent = desc;
+  document.getElementById('end-grid').textContent = S.secured + '/18';
+  document.getElementById('end-souls').textContent = S.souls;
+  document.getElementById('end-stripped').textContent = S.stripped;
+  document.getElementById('end').classList.remove('hidden');
+}
+function stepSim(dt, keys){
+  S.time += dt;
+  if (S.flash > 0) S.flash -= dt;
+  var speed = S.secured >= 4 ? 330 : 265;
+  var dx = (keys.d||keys.arrowright?1:0) - (keys.a||keys.arrowleft?1:0);
+  var dy = (keys.s||keys.arrowdown?1:0) - (keys.w||keys.arrowup?1:0);
+  S.moving = !!(dx || dy);
+  if (S.moving && S.mode === 'play'){
+    var len = Math.sqrt(dx*dx + dy*dy); dx /= len; dy /= len;
+    var sp = speed * (S.dash > 0 ? 2.1 : 1);
+    var ox = S.px, oy = S.py;
+    S.px = clamp(S.px + dx * sp * dt, 60, WORLD_W - 60);
+    /* wall-slide: try x, then y, against substation blocks and domes */
+    if (hitsBlock(S.px, S.py)) S.px = ox;
+    S.py = clamp(S.py + dy * sp * dt, 60, WORLD_H - 60);
+    if (hitsBlock(S.px, S.py)) S.py = oy;
+    if (dx) S.face = dx > 0 ? 1 : -1;
+    S.walk += dist(ox, oy, S.px, S.py) * .09;
+    if (S.step === 1) S.step = 2;
+  }
+  if (S.dash > 0) S.dash -= dt;
+  if (S.mode !== 'play') return;
+  /* DANTE drives its route; arriving at an open substation starts the
+     six-second strip ring. */
+  var D = S.dante;
+  if (D.stall > 0){ D.stall -= dt; return; }
+  if (!D.path.length) repathDante();
+  var tgt = D.target >= 0 ? SUBS[D.target] : null;
+  if (!tgt) return;
+  var wp = D.path.length > 1 ? SUBS[D.path[1]] : tgt;
+  var d = dist(D.x, D.y, wp.x, wp.y);
+  if (d < 26){
+    if (wp === tgt){
+      tgt.strip += dt;
+      if (tgt.strip >= 6) stripSub(tgt);
+    } else { D.path.shift(); }
+  } else {
+    var v = 118;
+    D.angle = Math.atan2(wp.y - D.y, wp.x - D.x);
+    D.x += Math.cos(D.angle) * v * dt;
+    D.y += Math.sin(D.angle) * v * dt;
+    if (tgt.strip > 0 && dist(D.x, D.y, tgt.x, tgt.y) > 60) tgt.strip = 0;
+  }
+}
+function hitsBlock(x, y){
+  for (var i = 0; i < SUBS.length; i++){
+    var s = SUBS[i];
+    if (Math.abs(x - s.x) < 52 && Math.abs(y - s.y) < 40) return true;
+    var dm = domePos(s);
+    if (dist(x, y, dm.x, dm.y) < 62) return true;
+  }
+  return false;
+}
+function danteMeters(){
+  if (S.heroOverride !== null) return S.heroOverride;
+  return Math.max(1, Math.round(dist(S.px, S.py, S.dante.x, S.dante.y) / 9));
+}
+function nearSocket(){
+  var best = null, bd = 74;
+  SUBS.forEach(function(s){
+    if (s.state !== 'open') return;
+    ['A','B'].forEach(function(w){
+      var p = socketPos(s, w), d = dist(S.px, S.py, p.x, p.y);
+      if (d < bd){ bd = d; best = { sub:s, which:w, x:p.x, y:p.y }; }
+    });
+  });
+  return best;
+}
+
+'use strict';
+/* Renderer: pale salt world, grey haul roads, black label plates.
+   One hero verdict lives in the HUD; the world carries the decision. */
+function label(ctx, x, y, text, border, sub){
+  ctx.font = '700 12px Arial';
+  var w = Math.max(ctx.measureText(text).width, sub ? ctx.measureText(sub).width : 0) + 18;
+  var h = sub ? 36 : 21;
+  ctx.fillStyle = 'rgba(16,20,27,.94)';
+  ctx.fillRect(x - w/2, y, w, h);
+  ctx.strokeStyle = border; ctx.lineWidth = 2;
+  ctx.strokeRect(x - w/2, y, w, h);
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+  ctx.fillText(text, x, y + 15);
+  if (sub){ ctx.fillStyle = border; ctx.font = '700 10px Arial'; ctx.fillText(sub, x, y + 29); }
+  ctx.textAlign = 'left';
+  return w;
+}
+function drawDome(ctx, sub, cam){
+  var p = domePos(sub), x = p.x - cam.x, y = p.y - cam.y;
+  if (x < -220 || x > 1500 || y < -220 || y > 940) return;
+  var dark = sub.state === 'stripped' || (sub.state === 'secured' && sub.choice === 'B');
+  var lit = sub.state === 'secured' && sub.choice === 'A';
+  ctx.fillStyle = 'rgba(90,78,58,.30)';
+  ctx.beginPath(); ctx.ellipse(x+6, y+30, 86, 28, 0, 0, 6.29); ctx.fill();
+  ctx.fillStyle = dark ? '#8a8378' : '#cfc4ab';
+  ctx.beginPath(); ctx.ellipse(x, y+20, 84, 32, 0, 0, 6.29); ctx.fill();
+  ctx.strokeStyle = '#4b463c'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = dark ? '#5d584f' : '#e8dfca';
+  ctx.beginPath(); ctx.ellipse(x, y+16, 66, 52, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = dark ? '#3a372f' : (lit ? '#fbbf24' : '#7d8a99');
+  [-34, -12, 12, 34].forEach(function(off){ ctx.fillRect(x+off-7, y-8, 14, 14); });
+  ctx.fillRect(x-8, y+8, 16, 24);
+  /* teal awning + solar panel + windmill, the settlement kit */
+  ctx.fillStyle = dark ? '#4b5563' : '#14b8a6';
+  ctx.beginPath(); ctx.moveTo(x-72, y+18); ctx.lineTo(x-38, y+10); ctx.lineTo(x-34, y+26); ctx.lineTo(x-68, y+32); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = dark ? '#374151' : '#155e75';
+  ctx.save(); ctx.translate(x+58, y+30); ctx.rotate(-.18); ctx.fillRect(-24, -10, 48, 20);
+  ctx.strokeStyle = '#0f172a'; ctx.strokeRect(-24, -10, 48, 20); ctx.restore();
+  var wx = x + 96, wy = y - 6;
+  ctx.strokeStyle = '#3f4753'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(wx, wy+42); ctx.lineTo(wx, wy); ctx.stroke();
+  ctx.lineWidth = 2.4;
+  for (var k = 0; k < 3; k++){
+    var a = S.time * (dark ? .2 : 1.6) + k * 2.09;
+    ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx + Math.cos(a)*24, wy + Math.sin(a)*24); ctx.stroke();
+  }
+  if (dark){
+    for (var s2 = 0; s2 < 4; s2++){
+      var sy = y - 52 - s2*24 - ((S.time*14 + s2*17) % 20);
+      ctx.fillStyle = 'rgba(55,55,60,' + (.34 - s2*.06) + ')';
+      ctx.beginPath(); ctx.ellipse(x+10+s2*7, sy, 15+s2*6, 10+s2*4, 0, 0, 6.29); ctx.fill();
+    }
+    label(ctx, x, y + 52, 'OUTPOST DARK', '#e5e7eb');
+  } else if (lit){
+    label(ctx, x, y + 52, 'OUTPOST LIT · +' + sub.souls, '#22d3ee');
+  }
+}
+function drawSubstation(ctx, sub, cam, near){
+  var x = sub.x - cam.x, y = sub.y - cam.y;
+  if (x < -320 || x > 1600 || y < -320 || y > 1040) return;
+  var dm = domePos(sub);
+  /* compound pad */
+  ctx.fillStyle = 'rgba(90,78,58,.28)'; ctx.fillRect(x-84, y-54, 178, 158);
+  ctx.fillStyle = sub.state === 'stripped' ? '#9a8d84' : '#aeb4ba';
+  ctx.fillRect(x-88, y-58, 178, 158);
+  ctx.strokeStyle = '#6b7280'; ctx.lineWidth = 2; ctx.strokeRect(x-88, y-58, 178, 158);
+  /* power cable to the dome: cyan when lit, dead grey when dark */
+  var lit = sub.state === 'secured' && sub.choice === 'A';
+  ctx.strokeStyle = lit ? '#06b6d4' : 'rgba(70,80,92,.65)';
+  ctx.lineWidth = lit ? 5 : 3;
+  ctx.beginPath(); ctx.moveTo(x+30, y-30); ctx.lineTo(dm.x-cam.x-40, dm.y-cam.y+26); ctx.stroke();
+  /* transformer block with three bushings */
+  ctx.fillStyle = sub.state === 'stripped' ? '#7f1d1d' : '#39434f';
+  ctx.fillRect(x-38, y-36, 76, 54);
+  ctx.strokeStyle = '#141a22'; ctx.strokeRect(x-38, y-36, 76, 54);
+  [-22, 0, 22].forEach(function(off){
+    ctx.fillStyle = '#e5e7eb'; ctx.beginPath(); ctx.arc(x+off, y-43, 6, 0, 6.29); ctx.fill();
+    ctx.strokeStyle = '#39434f'; ctx.stroke();
+    ctx.fillStyle = '#39434f'; ctx.fillRect(x+off-2, y-38, 4, 7);
+  });
+  ctx.fillStyle = '#fff'; ctx.font = '800 15px Arial'; ctx.textAlign = 'center';
+  ctx.fillText(sub.code, x, y+2);
+  ctx.font = '700 9px Arial'; ctx.fillStyle = '#cbd5e1';
+  ctx.fillText(sub.state === 'open' ? 'SUBSTATION' : (sub.state === 'secured' ? 'SECURED' : 'STRIPPED'), x, y+12);
+  ctx.textAlign = 'left';
+  /* flag */
+  ctx.strokeStyle = '#374151'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(x-70, y-24); ctx.lineTo(x-70, y-64); ctx.stroke();
+  ctx.fillStyle = sub.state === 'stripped' ? '#6b7280' : '#f97316';
+  ctx.beginPath(); ctx.moveTo(x-70, y-64); ctx.lineTo(x-46, y-57); ctx.lineTo(x-70, y-48); ctx.closePath(); ctx.fill();
+  if (sub.state === 'stripped'){
+    ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(x-38, y-36); ctx.lineTo(x+38, y+18);
+    ctx.moveTo(x+38, y-36); ctx.lineTo(x-38, y+18); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = '800 15px Arial'; ctx.textAlign = 'center'; ctx.fillText(sub.code, x, y+2); ctx.textAlign = 'left';
+  }
+  if (sub.strip > 0){
+    ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.arc(x, y-12, 74, -1.57, -1.57 + 6.29 * (sub.strip/6)); ctx.stroke();
+    label(ctx, x, y-112, 'STRIPPING ' + Math.ceil(6 - sub.strip) + 'S', '#dc2626');
+  }
+  for (var hz = 0; hz < 12; hz++){ ctx.fillStyle = hz % 2 ? '#1f2937' : '#f59e0b'; ctx.fillRect(x-88+hz*15, y+92, 15, 8); }
+  drawSocket(ctx, sub, 'A', cam, near);
+  drawSocket(ctx, sub, 'B', cam, near);
+  /* bollards stand on the road when B was thrown */
+  if (sub.state === 'secured' && sub.choice === 'B'){
+    for (var k = 0; k < 5; k++){
+      var bx = x + 150 + k*30, by = y + 44 - k*12;
+      ctx.fillStyle = '#1f2937'; ctx.fillRect(bx-7, by-30, 14, 34);
+      ctx.fillStyle = '#f59e0b'; ctx.fillRect(bx-7, by-30, 14, 8);
     }
   }
-  let tx = Math.max(0, Math.min(WORLD_W - 1778, game.px - 889));
-  let ty = Math.max(0, Math.min(WORLD_H - 922, game.py - 461));
-  if (game.shotCam) {
-    tx = Math.max(0, Math.min(WORLD_W - 1778, game.shotCam.x));
-    ty = Math.max(0, Math.min(WORLD_H - 922, game.shotCam.y));
+}
+function drawSocket(ctx, sub, which, cam, near){
+  var p = socketPos(sub, which), x = p.x - cam.x, y = p.y - cam.y;
+  var active = sub.state === 'open';
+  var hot = near && near.sub === sub && near.which === which;
+  var col = which === 'A' ? '#06b6d4' : '#f59e0b';
+  if (!active) col = '#6b7280';
+  ctx.fillStyle = 'rgba(60,50,38,.30)';
+  ctx.beginPath(); ctx.ellipse(x+4, y+16, 40, 13, 0, 0, 6.29); ctx.fill();
+  if (which === 'A'){
+    ctx.strokeStyle = col; ctx.lineWidth = hot ? 6 : 4;
+    ctx.beginPath(); ctx.arc(x, y, 30, 0, 6.29); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, 19, 0, 6.29); ctx.stroke();
+    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, 6, 0, 6.29); ctx.fill();
+  } else {
+    ctx.fillStyle = '#1f2937';
+    ctx.beginPath(); ctx.moveTo(x, y-34); ctx.lineTo(x+36, y+24); ctx.lineTo(x-36, y+24); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = col; ctx.lineWidth = hot ? 5 : 3; ctx.stroke();
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.moveTo(x, y-16); ctx.lineTo(x+17, y+14); ctx.lineTo(x-17, y+14); ctx.closePath(); ctx.fill();
   }
-  game.camX += (tx - game.camX) * .18;
-  game.camY += (ty - game.camY) * .18;
-  const camX = game.camX, camY = game.camY;
-  // Wide basin camera: the world fills the frame under the slim HUD strip.
-  ctx.save(); ctx.translate(0, 56); ctx.scale(.72, .72);
-  paintBasin(camX, camY);
-  for (const sub of subs) paintSubstation(sub, camX, camY);
-  paintDante(camX, camY);
-  paintMira(camX, camY);
-  paintChoiceTags(camX, camY);
+  if (active && dist(S.px, S.py, sub.x, sub.y) < 620){
+    if (which === 'A') label(ctx, x-6, y+44, (hot?'[E] ':'') + 'POWER OUTPOST', '#06b6d4', '+' + sub.souls + ' SOULS · +35 PWR');
+    else label(ctx, x+6, y+44, 'B · DETOUR +220m', '#f59e0b');
+  }
+}
+function drawMira(ctx, cam){
+  var x = S.px - cam.x, y = S.py - cam.y;
+  ctx.save(); ctx.translate(x, y+24); ctx.scale(.62,.62); ctx.translate(-x, -(y+24));
+  var bob = S.moving ? Math.abs(Math.sin(S.walk)) * 4 : Math.sin(S.time*2) * 1.2;
+  var step = S.moving ? Math.sin(S.walk) * 11 : 0;
+  ctx.fillStyle = 'rgba(60,50,38,.35)';
+  ctx.beginPath(); ctx.ellipse(x, y+24, 24, 8, 0, 0, 6.29); ctx.fill();
+  /* legs stride from travelled distance: no moonwalk */
+  ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 8; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x-4, y+4); ctx.lineTo(x-6+step, y+23); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x+5, y+4); ctx.lineTo(x+7-step, y+23); ctx.stroke();
+  /* dark cloak, amber helmet, visor follows facing */
+  ctx.fillStyle = '#e8e4da';
+  ctx.beginPath();
+  ctx.moveTo(x-17, y+8-bob); ctx.lineTo(x-12, y-24-bob); ctx.lineTo(x+13, y-24-bob);
+  ctx.lineTo(x+18, y+8-bob); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#10151d'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#f59e0b';
+  ctx.beginPath(); ctx.arc(x, y-34-bob, 15, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.arc(x, y-30-bob, 11, 0, 6.29); ctx.fill();
+  ctx.fillStyle = '#164e63';
+  ctx.fillRect(x + (S.face > 0 ? 1 : -13), y-36-bob, 12, 6);
+  /* suit charge cells on her back */
+  for (var k = 0; k < S.maxCharges; k++){
+    ctx.fillStyle = k < S.charges ? '#22d3ee' : '#475569';
+    ctx.fillRect(x-14+k*9, y-20-bob, 6, 12);
+  }
+  
   ctx.restore();
-  // Soft vignette and warm centre light, like a photographed basin.
-  const vig = ctx.createRadialGradient(640, 380, 320, 640, 380, 820);
-  vig.addColorStop(0, 'rgba(255,244,214,.10)');
-  vig.addColorStop(.65, 'rgba(90,70,45,.05)');
-  vig.addColorStop(1, 'rgba(45,35,25,.34)');
-  ctx.fillStyle = vig; ctx.fillRect(0, 0, 1280, 720);
-  if (game.atlas) paintAtlas(); else paintHud('DANTE ' + danteDistance() + 'm');
-  if (game.mode === 'start') {
-    ctx.fillStyle = 'rgba(20,24,32,.72)'; ctx.fillRect(0, 0, 1280, 720);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#ffd166'; ctx.font = 'bold 92px Arial'; ctx.fillText('SALT LINE', 640, 210);
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 27px Arial';
-    ctx.fillText('6 REGIONS · 18 SUBSTATIONS · 6 MODULES · 4 ENDINGS', 640, 268);
-    ctx.font = '23px Arial';
-    ctx.fillText('Reconnect every substation before DANTE strips it.', 640, 330);
-    ctx.fillText('At each lever:  A powers the outpost (+22 SOULS)  ·  B raises the detour (+220m)', 640, 372);
-    ctx.fillText('WASD walk · E throw lever · M atlas', 640, 424);
-    ctx.fillStyle = '#f59e0b'; roundRect(520, 470, 240, 64, 14); ctx.fill();
-    ctx.fillStyle = '#1b212c'; ctx.font = 'bold 30px Arial'; ctx.fillText('▶  START', 640, 504);
+}
+function drawDante(ctx, cam){
+  var D = S.dante, x = D.x - cam.x, y = D.y - cam.y;
+  if (x < -260 || x > 1540 || y < -260 || y > 980) return;
+  var tgt = D.target >= 0 ? SUBS[D.target] : null;
+  if (tgt){
+    ctx.strokeStyle = 'rgba(220,38,38,.75)'; ctx.lineWidth = 3; ctx.setLineDash([10, 9]);
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(tgt.x-cam.x, tgt.y-cam.y); ctx.stroke();
+    ctx.setLineDash([]);
+    var cone = ctx.createRadialGradient(x, y, 10, x, y, 230);
+    cone.addColorStop(0, 'rgba(248,113,113,.34)'); cone.addColorStop(1, 'rgba(248,113,113,0)');
+    ctx.fillStyle = cone;
+    ctx.beginPath(); ctx.moveTo(x, y);
+    ctx.arc(x, y, 230, D.angle-.34, D.angle+.34); ctx.closePath(); ctx.fill();
   }
+  ctx.save(); ctx.translate(x, y); ctx.rotate(D.angle); ctx.scale(.72, .72);
+  ctx.fillStyle = 'rgba(40,30,24,.4)';
+  ctx.beginPath(); ctx.ellipse(4, 34, 86, 20, 0, 0, 6.29); ctx.fill();
+  /* tracks */
+  ctx.fillStyle = '#141a22';
+  ctx.fillRect(-78, -44, 156, 24); ctx.fillRect(-78, 20, 156, 24);
+  ctx.fillStyle = '#374151';
+  for (var k = 0; k < 8; k++){ ctx.fillRect(-72+k*19, -44, 9, 24); ctx.fillRect(-72+k*19, 20, 9, 24); }
+  /* hull: dark basalt trapezoid, red furnace core */
+  ctx.fillStyle = '#2b2118';
+  ctx.beginPath(); ctx.moveTo(-74,-34); ctx.lineTo(58,-26); ctx.lineTo(84,0); ctx.lineTo(58,26); ctx.lineTo(-74,34); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#0d0a07'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = '#c2410c'; ctx.fillRect(-52, -24, 82, 48);
+  ctx.fillStyle = '#ea580c'; ctx.fillRect(-42, -16, 62, 32);
+  ctx.fillStyle = '#7f1d1d';
+  for (var g = 0; g < 4; g++) ctx.fillRect(-38+g*17, -16, 6, 32);
+  /* cutter teeth at the nose */
+  ctx.fillStyle = '#1f2937';
+  for (var t = 0; t < 5; t++){
+    var ty = -26 + t*13;
+    ctx.beginPath(); ctx.moveTo(80, ty); ctx.lineTo(108, ty+6); ctx.lineTo(80, ty+12); ctx.closePath(); ctx.fill();
+  }
+  /* exhaust stacks */
+  ctx.fillStyle = '#111827'; ctx.fillRect(-70, -40, 16, 14); ctx.fillRect(-70, 26, 16, 14);
+  ctx.restore();
+  for (var s2 = 0; s2 < 3; s2++){
+    ctx.fillStyle = 'rgba(40,40,46,' + (.32 - s2*.08) + ')';
+    ctx.beginPath(); ctx.ellipse(x-84-s2*16, y-38-s2*13, 13+s2*7, 9+s2*5, 0, 0, 6.29); ctx.fill();
+  }
+  label(ctx, x, y-72, S.danteLabel || 'HARVESTER DANTE', '#dc2626');
+}
+function drawAtlas(ctx){
+  ctx.fillStyle = 'rgba(13,18,25,.72)'; ctx.fillRect(0, 46, 1280, 674);
+  var bx = 64, by = 82, bw = 1152, bh = 486;
+  ctx.fillStyle = '#18202b'; ctx.fillRect(bx-14, by-34, bw+28, bh+150);
+  ctx.strokeStyle = '#465262'; ctx.lineWidth = 2; ctx.strokeRect(bx-14, by-34, bw+28, bh+150);
+  ctx.fillStyle = '#fff'; ctx.font = '800 16px Arial';
+  ctx.fillText('KARST SALT BASIN ATLAS · 6 REGIONS · 18 SUBSTATIONS', bx, by-12);
+  ctx.font = '700 10px Arial'; ctx.textAlign = 'right';
+  ctx.fillStyle = '#22d3ee'; ctx.fillText('● OUTPOST LIT', bx+bw-430, by-12);
+  ctx.fillStyle = '#f59e0b'; ctx.fillText('● BOLLARD DETOUR', bx+bw-300, by-12);
+  ctx.fillStyle = '#e7e5e4'; ctx.fillText('● UNCLAIMED', bx+bw-170, by-12);
+  ctx.fillStyle = '#f43f5e'; ctx.fillText('● DANTE / STRIPPED', bx+bw, by-12);
+  ctx.textAlign = 'left';
+  ctx.save(); ctx.beginPath(); ctx.rect(bx, by, bw, bh); ctx.clip();
+  function mx(wx){ return bx + wx / WORLD_W * bw; }
+  function my(wy){ return by + wy / WORLD_H * bh; }
+  REGIONS.forEach(function(rg){
+    ctx.fillStyle = rg.ground;
+    ctx.fillRect(mx(rg.x), my(rg.y), rg.w/WORLD_W*bw, rg.h/WORLD_H*bh);
+  });
+  var r = rng(4242);
+  for (var i = 0; i < 130; i++){
+    var px = r()*WORLD_W, py = r()*WORLD_H;
+    ctx.fillStyle = regionAt(px, py).patch; ctx.globalAlpha = .28;
+    ctx.beginPath(); ctx.ellipse(mx(px), my(py), 26+r()*70, 14+r()*34, r()*3, 0, 6.29); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  PROPS.pools.forEach(function(p){
+    ctx.fillStyle = '#14a8bf';
+    ctx.fillRect(mx(p.x)-5, my(p.y)-4, 10, 8);
+  });
+  ctx.strokeStyle = '#2b3442'; ctx.lineWidth = 2.4;
+  EDGES.forEach(function(e){
+    var a = SUBS[e[0]], b = SUBS[e[1]];
+    ctx.beginPath(); ctx.moveTo(mx(a.x), my(a.y)); ctx.lineTo(mx(b.x), my(b.y)); ctx.stroke();
+  });
+  if (S.dante.path.length > 1){
+    ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 3; ctx.setLineDash([7, 6]);
+    ctx.beginPath(); ctx.moveTo(mx(S.dante.x), my(S.dante.y));
+    S.dante.path.forEach(function(n){ ctx.lineTo(mx(SUBS[n].x), my(SUBS[n].y)); });
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+  REGIONS.forEach(function(rg){
+    label(ctx, mx(rg.x + rg.w/2), my(rg.y + 190), rg.id + ' · ' + rg.name, '#f59e0b');
+  });
+  SUBS.forEach(function(s){
+    var x = mx(s.x), y = my(s.y);
+    ctx.fillStyle = s.state === 'secured' ? '#0e7490' : (s.state === 'stripped' ? '#991b1b' : '#18202b');
+    ctx.beginPath(); ctx.arc(x, y, 13, 0, 6.29); ctx.fill();
+    ctx.strokeStyle = s.state === 'open' ? '#22d3ee' : '#e5e7eb'; ctx.lineWidth = 2.4; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = '800 11px Arial'; ctx.textAlign = 'center';
+    ctx.fillText(String(s.id+1), x, y+4); ctx.textAlign = 'left';
+  });
+  /* Mira diamond, DANTE diamond */
+  ctx.fillStyle = '#f59e0b';
+  ctx.save(); ctx.translate(mx(S.px), my(S.py)); ctx.rotate(.78); ctx.fillRect(-8, -8, 16, 16); ctx.restore();
+  ctx.fillStyle = '#dc2626';
+  ctx.save(); ctx.translate(mx(S.dante.x), my(S.dante.y)); ctx.rotate(.78); ctx.fillRect(-9, -9, 18, 18); ctx.restore();
+  ctx.restore();
+  /* module cards */
+  var cw = (bw - 60) / 7;
+  MODULES.forEach(function(m, i){
+    var x = bx + i*(cw+10), y = by + bh + 18, on = S.secured >= m.unlockAt;
+    ctx.fillStyle = on ? '#0c2b36' : '#202833'; ctx.fillRect(x, y, cw, 76);
+    ctx.strokeStyle = on ? '#22d3ee' : '#465262'; ctx.lineWidth = 2; ctx.strokeRect(x, y, cw, 76);
+    ctx.fillStyle = on ? '#22d3ee' : '#93a1b1'; ctx.font = '800 11px Arial';
+    ctx.fillText(m.code + (on ? ' · ONLINE' : ' · LOCKED'), x+10, y+20);
+    ctx.fillStyle = '#fff'; ctx.font = '800 12px Arial';
+    ctx.fillText(m.name, x+10, y+42);
+    ctx.fillStyle = '#cbd5e1'; ctx.font = '700 9px Arial';
+    ctx.fillText(m.desc, x+10, y+60);
+  });
+  var lx = bx + 6*(cw+10), ly = by + bh + 18;
+  ctx.fillStyle = '#2a1e10'; ctx.fillRect(lx, ly, cw, 76);
+  ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2; ctx.strokeRect(lx, ly, cw, 76);
+  ctx.fillStyle = '#fbbf24'; ctx.font = '800 10px Arial';
+  ctx.fillText('BASIN LEDGER · 4 ENDINGS', lx+10, ly+20);
+  ctx.fillStyle = '#fff'; ctx.font = '800 11px Arial';
+  ctx.fillText(S.ledgerText || ('LIT ' + S.secured + ' · LOST ' + S.stripped), lx+10, ly+42);
+  ctx.fillStyle = '#cbd5e1'; ctx.font = '700 9px Arial';
+  ctx.fillText('[M] CLOSE', lx+10, ly+60);
+}
+function render(ctx){
+  var cam = {
+    x: clamp(S.px - 640, 0, WORLD_W - 1280),
+    y: clamp(S.py - 400, 0, WORLD_H - 720)
+  };
+  if (S.camX !== undefined){ cam.x = S.camX; cam.y = S.camY; }
+  drawGround(ctx, cam);
+  drawRoads(ctx, cam, S.blocked);
+  drawCliffs(ctx, cam);
+  drawScatter(ctx, cam);
+  var near = S.mode === 'play' ? nearSocket() : null;
+  var sorted = SUBS.slice().sort(function(a, b){ return a.y - b.y; });
+  sorted.forEach(function(s){ drawDome(ctx, s, cam); });
+  sorted.forEach(function(s){ drawSubstation(ctx, s, cam, near); });
+  drawDante(ctx, cam);
+  drawMira(ctx, cam);
+  if (S.flash > 0){ ctx.fillStyle = 'rgba(255,244,214,' + (S.flash*.5) + ')'; ctx.fillRect(0, 0, 1280, 720); }
+  if (S.msg && S.mode === 'play'){
+    label(ctx, 640, 656, S.msg, '#f59e0b');
+  }
+  if (S.atlas) drawAtlas(ctx);
+}
+
+'use strict';
+/* Input, HUD sync, staging presets and the frame loop. */
+var canvas = document.getElementById('world');
+var ctx = canvas.getContext('2d');
+var keys = {}, interactCooldown = 0, lastTs = 0;
+S = freshState();
+
+function syncHud(){
+  document.getElementById('grid').textContent = ('0' + S.secured).slice(-2) + '/18';
+  document.getElementById('souls').textContent = S.souls;
+  document.getElementById('power').textContent = S.power;
+  document.getElementById('power-fill').style.width = S.power + '%';
+  document.getElementById('power-fill').style.background = S.power < 25 ? '#f97316' : '#22d3ee';
+  var cellBox = document.getElementById('cells');
+  while (cellBox.firstChild) cellBox.removeChild(cellBox.firstChild);
+  for (var ci = 0; ci < 5; ci++){
+    var cell = document.createElement('i');
+    if (ci >= Math.round(S.power/20)) cell.className = 'off';
+    cellBox.appendChild(cell);
+  }
+  document.getElementById('hero-val').textContent = danteMeters() + 'm';
+  document.getElementById('hero').className = danteMeters() < 60 ? '' : 'safe';
+  var rg = regionAt(S.px, S.py);
+  document.getElementById('biome-name').textContent = S.biomeOverride || rg.short;
+  document.getElementById('biome-dot').style.background = rg.dot;
+  var tut = document.getElementById('tutorial');
+  if (S.mode === 'play' && S.step < 3){
+    tut.classList.remove('hidden');
+    tut.textContent = S.step === 1
+      ? 'STEP 1/3 · USE WASD TO REACH SUBSTATION S01 AHEAD'
+      : 'STEP 2/3 · STAND ON A PAD, PRESS [E] · A SAVES SOULS, B BLOCKS DANTE';
+  } else tut.classList.add('hidden');
+}
+function beep(freq){
+  if (S.muted) return;
+  try {
+    var AC = null;
+    if (!AC) return;
+    beep.ctx = beep.ctx || new AC();
+    var o = beep.ctx.createOscillator(), g = beep.ctx.createGain();
+    o.frequency.value = freq; o.type = 'triangle';
+    g.gain.setValueAtTime(.08, beep.ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001, beep.ctx.currentTime + .22);
+    o.connect(g); g.connect(beep.ctx.destination);
+    o.start(); o.stop(beep.ctx.currentTime + .24);
+  } catch (e) { /* audio is decoration, never a blocker */ }
+}
+function deploy(){
+  if (S.mode !== 'start') return;
+  S.mode = 'play';
+  document.getElementById('start').classList.add('hidden');
+  beep(440);
+}
+function restart(){
+  S = freshState();
+  document.getElementById('end').classList.add('hidden');
+  document.getElementById('start').classList.remove('hidden');
+  syncHud();
+}
+function tryInteract(){
+  if (S.mode !== 'play' || interactCooldown > 0) return;
+  var near = nearSocket();
+  if (!near) return;
+  interactCooldown = .35;
+  if (resolveSocket(near.sub, near.which)){
+    S.step = 3;
+    beep(near.which === 'A' ? 880 : 330);
+    
+  }
+}
+document.addEventListener('keydown', function(ev){
+  var k = ev.key.toLowerCase();
+  keys[k] = true;
+  if (['arrowup','arrowdown','arrowleft','arrowright',' '].indexOf(k) >= 0) ev.preventDefault();
+  if (ev.repeat) return;
+  if (k === ' ' || k === 'enter') deploy();
+  if (k === 'e') tryInteract();
+  if (k === 'm'){ S.atlas = !S.atlas; beep(520); }
+  if (k === 'v') S.muted = !S.muted;
+  if (k === 'r' && S.mode === 'end') restart();
+  if (k === 'shift' && S.mode === 'play' && S.charges > 0 && S.dash <= 0){
+    S.charges--; S.dash = S.secured >= 6 ? .42 : .3; beep(660);
+  }
+  if (k === 'q' && S.mode === 'play' && S.secured >= 8){
+    S.dante.stall = 6; S.msg = 'THUMPER DOWN · DANTE STALLED 6S'; beep(180);
+  }
+});
+document.addEventListener('keyup', function(ev){ keys[ev.key.toLowerCase()] = false; });
+document.getElementById('btn-deploy').addEventListener('click', deploy);
+document.getElementById('btn-again').addEventListener('click', restart);
+document.getElementById('btn-atlas').addEventListener('click', function(){ S.atlas = !S.atlas; });
+document.getElementById('btn-sfx').addEventListener('click', function(){ S.muted = !S.muted; });
+
+/* Deterministic staging presets: campaign progress rises
+   across the four frames. */
+function stage(securedIds, strippedIds, souls, hero, focus, danteAt, miraAt){
+  S.mode = 'play'; S.step = 3; S.souls = souls; S.heroOverride = hero;
+  document.getElementById('start').classList.add('hidden');
+  securedIds.forEach(function(id, i){
+    SUBS[id].state = 'secured'; SUBS[id].choice = 'A';
+  });
+  strippedIds.forEach(function(id){ SUBS[id].state = 'stripped'; });
+  S.secured = securedIds.length; S.stripped = strippedIds.length;
+  S.px = miraAt.x; S.py = miraAt.y;
+  S.dante.x = danteAt.x; S.dante.y = danteAt.y;
+  S.dante.angle = Math.atan2(focus.y - danteAt.y, focus.x - danteAt.x);
+  S.camX = clamp(focus.x - 640, 0, WORLD_W - 1280);
+  S.camY = clamp(focus.y - 400, 0, WORLD_H - 720);
+  repathDante();
+}
+function applyShot(name){
+  var s7 = SUBS[6], s10 = SUBS[9], s16 = SUBS[15];
+  if (name === 'cover'){
+    stage([0,1,2,3,4,5], [], 80, 54, s7,
+      { x:s7.x-420, y:s7.y-30 }, socketPos(s7, 'A'));
+    S.power = 78; S.biomeOverride = 'BRINE TERRACES';
+    S.dante.target = 6; S.camX -= 60;
+  } else if (name === 'consequence'){
+    SUBS[9].dome = [-270, 240];
+    stage([0,1,2,3,4,5,6,7,8], [], 123, 40, s10,
+      { x:s10.x-330, y:s10.y-90 }, { x:s10.x+60, y:s10.y-210 });
+    SUBS[9].state = 'secured'; SUBS[9].choice = 'B'; S.secured = 9;
+    S.blocked[edgeKey(9, 8)] = true;
+    S.power = 64; S.biomeOverride = 'BASALT GORGE';
+    S.danteLabel = 'DANTE +220m DETOUR'; S.camY += 60; S.camX += 30;
+    S.msg = 'BOLLARDS UP · +220m';
+  } else if (name === 'atlas'){
+    stage([0,1,2,3,4,5,6,7,8], [7], 124, 85, SUBS[12],
+      { x:SUBS[12].x-300, y:SUBS[12].y+160 }, { x:SUBS[9].x, y:SUBS[9].y+160 });
+    S.secured = 9; S.stripped = 1; S.atlas = true; S.msg = '';
+    S.power = 92; S.biomeOverride = 'AMBER DUNES'; S.ledgerText = 'LIT 6 · LOCK 3 · LOST 1';
+  } else if (name === 'failure'){
+    SUBS[15].dome = [-330, -230];
+    stage([0,1,2,3,4,5,6], [7,8,10,11,12,13,14,15,16], 86, 48, s16,
+      { x:s16.x-210, y:s16.y+30 }, { x:s16.x+260, y:s16.y-60 });
+    S.secured = 7; S.stripped = 9;
+    S.power = 12; S.biomeOverride = 'COBALT CITADEL';
+    S.dante.target = 15; S.msg = '';
+    S.ended = true;
+    document.getElementById('end-kicker').textContent = 'GRID COLLAPSE · 9 STRIPPED';
+    document.getElementById('end-title').textContent = 'BASIN STRIPPED';
+    document.getElementById('end-desc').textContent = 'DANTE overran 9 substations across the salt basin before the trunk line could hold.';
+    document.getElementById('end-grid').textContent = '07/18';
+    document.getElementById('end-souls').textContent = '86';
+    document.getElementById('end-stripped').textContent = '+660m';
+    document.getElementById('end').classList.remove('hidden');
+  }
+  syncHud();
+}
+var shot = new URLSearchParams(location.search).get('shot');
+if (shot) applyShot(shot); else repathDante();
+syncHud();
+
+function frame(ts){
+  var dt = Math.min(.05, (ts - lastTs) / 1000 || .016);
+  lastTs = ts;
+  if (interactCooldown > 0) interactCooldown -= dt;
+  if (!shot) stepSim(dt, keys);
+  else S.time += dt;
+  render(ctx);
+  syncHud();
   requestAnimationFrame(frame);
 }
-
-// Deterministic staging for the four proof screens, counters rising.
-const shotName = new URLSearchParams(location.search).get('shot');
-function stageShot(name) {
-  game.mode = 'play';
-  if (name === 'cover') {
-    game.step = 5; game.resolved = 5; game.souls = 96; game.power = 78; game.modules = 2;
-    for (let i = 0; i < 5; i++) { subs[i].state = 'done'; subs[i].choice = i % 2 ? 'B' : 'A'; }
-    const sub = subs[5];
-    game.px = sub.x - 190; game.py = sub.y + 150;
-    game.dante.x = sub.x - 620; game.dante.y = sub.y - 60;
-    game.shotCam = { x: sub.x - 889, y: sub.y - 430 };
-  }
-  if (name === 'consequence') {
-    game.step = 8; game.resolved = 8; game.souls = 140; game.power = 44; game.modules = 3;
-    for (let i = 0; i < 8; i++) { subs[i].state = 'done'; subs[i].choice = i === 5 ? 'B' : (i % 2 ? 'B' : 'A'); }
-    blockedRoads.add(roadKey(5, 11));
-    const sub = subs[8];
-    game.px = sub.x - 160; game.py = sub.y + 180;
-    game.dante.x = sub.x - 560; game.dante.y = sub.y - 200;
-    game.message = 'OUTPOST DARK · DETOUR RAISED · DANTE REROUTING +220m';
-    game.messageTicks = 9999;
-    game.shotCam = { x: sub.x - 889, y: sub.y - 430 };
-  }
-  if (name === 'atlas') {
-    game.step = 10; game.resolved = 10; game.souls = 182; game.power = 86; game.modules = 4;
-    game.atlas = true;
-    for (let i = 0; i < 11; i++) { subs[i].state = 'done'; subs[i].choice = i % 3 ? 'A' : 'B'; }
-    subs[12].state = 'stripped';
-    game.px = subs[11].x; game.py = subs[11].y;
-    game.dante.x = subs[12].x; game.dante.y = subs[12].y;
-  }
-  if (name === 'failure') {
-    game.step = 12; game.resolved = 11; game.souls = 204; game.power = 31; game.modules = 4;
-    for (let i = 0; i < 11; i++) { subs[i].state = 'done'; subs[i].choice = i % 3 ? 'A' : 'B'; }
-    subs[12].state = 'stripped';
-    const sub = subs[12];
-    game.px = sub.x - 300; game.py = sub.y + 260;
-    game.dante.x = sub.x - 120; game.dante.y = sub.y - 40;
-    game.message = 'S13 STRIPPED · -42 SOULS · WEST ROAD CUT — RACE TO REFLECTOR WOODS';
-    game.messageTicks = 9999;
-    game.shotCam = { x: sub.x - 889, y: sub.y - 430 };
-  }
-  game.camX = game.shotCam ? game.shotCam.x : Math.max(0, game.px - 889);
-  game.camY = game.shotCam ? game.shotCam.y : Math.max(0, game.py - 461);
-}
-if (shotName) stageShot(shotName);
-else { game.camX = Math.max(0, game.px - 889); game.camY = Math.max(0, game.py - 461); }
-
-function fitStage() {
-  const scale = shotName ? 1 : Math.min(innerWidth / 1280, innerHeight / 720);
-  document.getElementById('stage').style.transform =
-    'translate(-50%,-50%) scale(' + scale + ')';
-}
-addEventListener('resize', fitStage);
-fitStage();
-frame();
-window.__game = { S: game, G: subs, route: findRoute, solveAll: countReachable, resolve: settle };
-</script></body></html>
+requestAnimationFrame(frame);
+</script></body>
+</html>
