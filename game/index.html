@@ -192,6 +192,19 @@ function paintBasin(camX, camY) {
     }
     ctx.closePath(); ctx.stroke();
   }
+  // Fine salt speckle and wind streaks for a worked, dusty basin floor.
+  for (let i = 0; i < 2600; i++) {
+    const sx = (i * 389) % WORLD_W - camX, sy = (i * 571) % WORLD_H - camY;
+    if (sx < -10 || sx > 1800 || sy < -10 || sy > 1030) continue;
+    ctx.fillStyle = i % 3 ? 'rgba(255,252,240,.5)' : 'rgba(140,120,90,.35)';
+    ctx.fillRect(sx, sy, 3 + (i % 4), 2);
+  }
+  ctx.strokeStyle = 'rgba(255,250,235,.35)'; ctx.lineWidth = 5;
+  for (let i = 0; i < 70; i++) {
+    const sx = (i * 811) % WORLD_W - camX, sy = (i * 463) % WORLD_H - camY;
+    if (sx < -220 || sx > 2000 || sy < -60 || sy > 1080) continue;
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(sx + 90, sy - 14, sx + 190, sy + 4); ctx.stroke();
+  }
   ctx.strokeStyle = 'rgba(120,105,80,.35)';
   for (let i = 0; i < 130; i++) {
     const cx = (i * 733) % WORLD_W - camX, cy = (i * 1049) % WORLD_H - camY;
@@ -380,8 +393,10 @@ function paintDante(camX, camY) {
   ctx.strokeStyle = '#10161f'; ctx.lineWidth = 3; ctx.stroke();
   ctx.fillStyle = '#8a8f98';
   for (let i = -3; i < 4; i++) { ctx.beginPath(); ctx.arc(dx + i * 21, dy + 39, 9, 0, TAU); ctx.fill(); }
-  ctx.fillStyle = '#c1442e'; roundRect(dx - 62, dy - 42, 124, 66, 12); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#e63946'; roundRect(dx - 40, dy - 30, 80, 30, 8); ctx.fill();
+  ctx.fillStyle = '#23272e'; roundRect(dx - 62, dy - 42, 124, 66, 12); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#7a1f1a'; roundRect(dx - 40, dy - 30, 80, 30, 8); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,120,90,.7)'; ctx.lineWidth = 2;
+  for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(dx - 34 + i * 20, dy - 28); ctx.lineTo(dx - 34 + i * 20, dy - 2); ctx.stroke(); }
   ctx.fillStyle = '#39424f'; roundRect(dx + 42, dy - 66, 26, 34, 6); ctx.fill(); ctx.stroke();
   ctx.fillStyle = 'rgba(40,40,44,.6)';
   for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(dx + 56 + i * 18, dy - 84 - i * 20, 15 + i * 6, 0, TAU); ctx.fill(); }
@@ -518,6 +533,12 @@ function frame() {
   paintMira(camX, camY);
   paintChoiceTags(camX, camY);
   ctx.restore();
+  // Soft vignette and warm centre light, like a photographed basin.
+  const vig = ctx.createRadialGradient(640, 380, 320, 640, 380, 820);
+  vig.addColorStop(0, 'rgba(255,244,214,.10)');
+  vig.addColorStop(.65, 'rgba(90,70,45,.05)');
+  vig.addColorStop(1, 'rgba(45,35,25,.34)');
+  ctx.fillStyle = vig; ctx.fillRect(0, 0, 1280, 720);
   if (game.atlas) paintAtlas(); else paintHud('DANTE ' + danteDistance() + 'm');
   if (game.mode === 'start') {
     ctx.fillStyle = 'rgba(20,24,32,.72)'; ctx.fillRect(0, 0, 1280, 720);
