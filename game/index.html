@@ -178,7 +178,7 @@ function hud(heroText){x.fillStyle='#20242c';x.fillRect(0,0,1280,52);
  x.fillText(String(S.resolved).padStart(2,'0')+'/18',290,27);
  // one giant hero verdict, two supporting counters only
  x.fillStyle='#c81f2e';rr(545,0,190,52,0);x.fill();
- x.fillStyle='#fff';x.textAlign='center';x.font='bold 15px Arial';x.fillText('DANTE',592,28);
+ x.fillStyle='#fff';x.textAlign='center';x.font='bold 15px Arial';x.fillText(heroText.includes('/')?'GRID':'DANTE',592,28);
  x.fillStyle='#ffd166';x.font='bold 34px Arial';x.fillText(heroText.replace('DANTE ',''),672,28);
  x.textAlign='right';x.fillStyle='#94a3b8';x.font='bold 15px Arial';x.fillText('SOULS',1006,27);
  x.fillStyle='#fff';x.font='bold 24px Arial';x.fillText(S.souls,1062,27);
