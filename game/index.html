@@ -1,270 +1,595 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>SALT LINE</title>
-<style>html,body{margin:0;background:#20242c;height:100%;overflow:hidden;font-family:Arial,Helvetica,sans-serif}#wrap{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform-origin:center}canvas{display:block}</style></head>
-<body><div id="wrap"><canvas id="c" width="1280" height="720"></canvas></div>
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>SALT LINE</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#1d232e;font-family:Arial,Helvetica,sans-serif}
+#stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform-origin:center}
+canvas{display:block}
+</style></head>
+<body><div id="stage"><canvas id="view" width="1280" height="720"></canvas></div>
 <script>
 "use strict";
-// SALT LINE — original canvas open-world: reconnect 18 substations across a salt basin
-// before harvester DANTE strips them. Each substation: power the outpost (+SOULS)
-// or raise the detour gate (+220m) and leave the outpost dark.
-const cv=document.getElementById('c'),x=cv.getContext('2d');
-const W=5400,H=3600,TAU=Math.PI*2;
-let seed=1234567;const rnd=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff};
-const REGIONS=[
- {n:'CRACKED SALT FLATS',c:'#e9e1cf',d:'#d9cdb2'},{n:'OLD PIPE CANYON',c:'#e3d5bd',d:'#c9b18c'},
- {n:'BRINE TERRACES',c:'#eadfc6',d:'#d6c6a4'},{n:'TERRACE MINE',c:'#e0d2b8',d:'#c9b48f'},
- {n:'REFLECTOR WOODS',c:'#e7dec4',d:'#d2c29c'},{n:'CRATER DAM',c:'#ddd0ba',d:'#c4ae8d'}];
-REGIONS[1].d='#c9b18c';
-const NAMES=['Signal Tower','Valve Bridge','Brine Dock','Terrace Wall','Prism Field','Dam Core','Salt Post','Pipe Yard','Lagoon Gate','Mine Lift','Mirror Row','Crater Rim','East Relay','Canyon Mouth','Pool Station','Ore Steps','Sun Array','North Lock'];
-// substation graph: 3 rows x 6, webbed
-const G=[];for(let r=0;r<3;r++)for(let c=0;c<6;c++){let i=r*6+c;
- G.push({i,x:520+c*880+(r%2?160:-60),y:620+r*1180+(c%2?120:-80),region:Math.min(5,c),name:NAMES[i],state:'open',choice:null});}
-const EDGES=[];const link=(a,b)=>{if(!EDGES.some(e=>(e[0]==a&&e[1]==b)||(e[0]==b&&e[1]==a)))EDGES.push([a,b])};
-for(let r=0;r<3;r++)for(let c=0;c<6;c++){let i=r*6+c;if(c<5)link(i,i+1);if(r<2)link(i,i+6);if(r<2&&c<5)link(i,i+7);if(r<2&&c>0)link(i,i+5);}
-const blocked=new Set();const ekey=(a,b)=>a<b?a+'-'+b:b+'-'+a;
-function route(from,to){const dist={},prev={},Q=[from];dist[from]=0;
- while(Q.length){let u=Q.shift();if(u==to)break;
-  for(const[a,b]of EDGES){if(blocked.has(ekey(a,b)))continue;let v=a==u?b:b==u?a:-1;if(v<0)continue;
-   let w=Math.hypot(G[a].x-G[b].x,G[a].y-G[b].y);if(dist[v]==null||dist[u]+w<dist[v]){dist[v]=dist[u]+w;prev[v]=u;Q.push(v);}}}
- if(dist[to]==null)return null;let p=[to];while(p[0]!=from)p.unshift(prev[p[0]]);return{path:p,len:dist[to]};}
-function solveAll(){let ok=0;for(let i=0;i<18;i++)if(route(0,i))ok++;return ok;}
-const S={mode:'start',px:G[0].x-260,py:G[0].y+200,face:0,step:0,souls:80,power:78,resolved:0,modules:2,
- dante:{x:G[0].x+900,y:G[0].y-300,node:5,target:0,t:0},cam:{x:0,y:0},time:0,msg:'',msgT:0,atlas:false,ended:false};
-const keys={};let eCool=0;
-addEventListener('keydown',e=>{let k=e.key.toLowerCase();keys[k]=true;
- if(S.mode=='start'&&(k=='enter'||k==' ')){S.mode='play';return;}
- if(k=='m'&&S.mode=='play')S.atlas=!S.atlas;
- if(k=='e'&&!e.repeat&&S.mode=='play'&&!S.atlas)interact();
- if([' ','arrowup','arrowdown'].includes(k))e.preventDefault();});
-addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
-cv.addEventListener('click',()=>{if(S.mode=='start')S.mode='play';});
-function cur(){return G[Math.min(17,S.step)];}
-function socketPos(g,side){return{x:g.x+(side=='A'?-190:190),y:g.y+150};}
-function interact(){if(eCool>0)return;eCool=18;let g=cur();if(!g||g.state!='open')return;
- for(const side of['A','B']){let p=socketPos(g,side);
-  if(Math.hypot(S.px-p.x,S.py-p.y)<95){resolve(g,side);return;}}
- S.msg='STEP TO A LEVER — A POWERS THE OUTPOST · B RAISES THE DETOUR';S.msgT=160;}
-function resolve(g,side){g.state='done';g.choice=side;S.resolved++;
- if(side=='A'){S.souls+=22;S.power=Math.min(120,S.power+35);S.msg='+22 SOULS · OUTPOST LIT · DANTE UNHINDERED';}
- else{let nb=EDGES.find(e=>e.includes(g.i)&&e.some(v=>v!=g.i&&G[v].state=='open'));
-  if(nb)blocked.add(ekey(nb[0],nb[1]));S.souls-=0;S.msg='DETOUR RAISED · DANTE +220m · OUTPOST DARK';}
- S.msgT=220;S.step++;if(S.step>=18){S.ended=true;S.msg='ALL 18 SUBSTATIONS CONNECTED';}}
-// scenery, seeded once
-const lakes=[],rocks=[],grass=[],pylons=[];
-for(let i=0;i<34;i++)lakes.push({x:300+rnd()*4800,y:300+rnd()*3000,rx:120+rnd()*260,ry:60+rnd()*130,rot:rnd()*3});
-for(let i=0;i<420;i++)rocks.push({x:rnd()*W,y:rnd()*H,s:14+rnd()*36});
-for(let i=0;i<1600;i++)grass.push({x:rnd()*W,y:rnd()*H,s:8+rnd()*14});
-for(const[a,b]of EDGES)for(let t=.25;t<1;t+=.25)pylons.push({x:G[a].x+(G[b].x-G[a].x)*t,y:G[a].y+(G[b].y-G[a].y)*t});
-function rr(a,b,w,h,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath();}
-function badge(tx,ty,text,bg,fg,fs){x.font='bold '+(fs||17)+'px Arial';let w=x.measureText(text).width+22;
- x.fillStyle=bg;rr(tx-w/2,ty-15,w,30,8);x.fill();x.lineWidth=2;x.strokeStyle='#1b212c';x.stroke();
- x.fillStyle=fg;x.textAlign='center';x.textBaseline='middle';x.fillText(text,tx,ty+1);}
-function drawWorld(camX,camY){
- // biome bands
- for(let c=0;c<6;c++){x.fillStyle=REGIONS[c].c;x.fillRect(c*900-camX,-camY,900,H);
-  x.fillStyle=REGIONS[c].d;for(let i=0;i<14;i++){let bx=c*900+((i*337)%820),by=(i*613)%3400;
-   x.beginPath();x.ellipse(bx-camX,by-camY,190,90,(i%5)*.6,0,TAU);x.fill();}}
- // cliff strata bands with 35-degree shadow faces
- for(let i=0;i<46;i++){let cx=(i*887)%W-camX,cy=(i*1291)%H-camY;if(cx<-420||cx>2200||cy<-260||cy>1280)continue;
-  let w=180+(i%5)*70;
-  x.fillStyle='rgba(27,33,44,.20)';x.beginPath();x.moveTo(cx+26,cy+34);x.lineTo(cx+w+26,cy+34);x.lineTo(cx+w-40,cy+64);x.lineTo(cx-40,cy+64);x.closePath();x.fill();
-  x.fillStyle='#c8b691';x.beginPath();x.moveTo(cx,cy);x.lineTo(cx+w,cy);x.lineTo(cx+w-46,cy+34);x.lineTo(cx-46,cy+34);x.closePath();x.fill();
-  x.strokeStyle='rgba(27,33,44,.55)';x.lineWidth=2.5;x.stroke();
-  x.strokeStyle='rgba(255,248,230,.8)';x.beginPath();x.moveTo(cx+8,cy+8);x.lineTo(cx+w-8,cy+8);x.stroke();
-  x.strokeStyle='rgba(120,100,70,.6)';x.beginPath();x.moveTo(cx+2,cy+20);x.lineTo(cx+w-2,cy+20);x.stroke();}
- // crystalline salt polygons
- x.strokeStyle='rgba(150,135,105,.45)';x.lineWidth=2;
- for(let i=0;i<90;i++){let cx=(i*613)%W-camX,cy=(i*977)%H-camY;if(cx<-160||cx>1940||cy<-160||cy>1160)continue;
-  let r=34+(i%4)*16;x.beginPath();for(let k=0;k<6;k++){let a=k*TAU/6+i;let px=cx+Math.cos(a)*r,py=cy+Math.sin(a)*r*.62;k?x.lineTo(px,py):x.moveTo(px,py);}x.closePath();x.stroke();}
- // salt cracks
- x.strokeStyle='rgba(120,105,80,.35)';x.lineWidth=2;
- for(let i=0;i<130;i++){let cx=(i*733)%W-camX,cy=(i*1049)%H-camY;if(cx<-200||cx>1980||cy<-200||cy>1120)continue;
-  x.beginPath();x.moveTo(cx,cy);x.lineTo(cx+70,cy+26);x.lineTo(cx+130,cy+8);x.stroke();}
- // brine lakes
- for(const L of lakes){let lx=L.x-camX,ly=L.y-camY;if(lx<-420||lx>1950||ly<-300||ly>1150)continue;
-  x.save();x.translate(lx,ly);x.rotate(L.rot);
-  x.fillStyle='#f4ecd8';x.beginPath();x.ellipse(4,6,L.rx+14,L.ry+12,0,0,TAU);x.fill();
-  let gr=x.createLinearGradient(-L.rx,0,L.rx,0);gr.addColorStop(0,'#37c8d8');gr.addColorStop(1,'#1599b8');
-  x.fillStyle=gr;x.beginPath();x.ellipse(0,0,L.rx,L.ry,0,0,TAU);x.fill();
-  x.strokeStyle='rgba(255,255,255,.75)';x.lineWidth=3;x.setLineDash([4,14]);
-  x.beginPath();x.ellipse(0,0,L.rx-16,L.ry-12,0,0,TAU);x.stroke();x.setLineDash([]);x.restore();}
- // haul roads along graph
- for(const[a,b]of EDGES){let ax=G[a].x-camX,ay=G[a].y-camY,bx=G[b].x-camX,by=G[b].y-camY;
-  x.lineCap='round';x.strokeStyle='#8d8578';x.lineWidth=54;x.beginPath();x.moveTo(ax,ay);x.lineTo(bx,by);x.stroke();
-  x.strokeStyle='#a79d8c';x.lineWidth=46;x.beginPath();x.moveTo(ax,ay);x.lineTo(bx,by);x.stroke();
-  x.strokeStyle='rgba(255,250,235,.8)';x.lineWidth=3;x.setLineDash([26,30]);
-  x.beginPath();x.moveTo(ax,ay);x.lineTo(bx,by);x.stroke();x.setLineDash([]);
-  if(blocked.has(ekey(a,b))){let mx=(ax+bx)/2,my=(ay+by)/2;
-   x.fillStyle='#f59e0b';rr(mx-46,my-16,92,32,6);x.fill();x.strokeStyle='#1b212c';x.lineWidth=3;x.stroke();
-   x.fillStyle='#1b212c';for(let i=-3;i<4;i++)x.fillRect(mx+i*13-3,my-16,6,32);}}
- // cable trenches + pylons
- x.strokeStyle='rgba(27,33,44,.55)';x.lineWidth=5;
- for(const[a,b]of EDGES){x.beginPath();x.moveTo(G[a].x-camX,G[a].y+40-camY);x.lineTo(G[b].x-camX,G[b].y+40-camY);x.stroke();}
- for(const p of pylons){let px=p.x-camX,py=p.y-camY;if(px<-60||px>1850||py<-60||py>1080)continue;
-  x.strokeStyle='#4a4238';x.lineWidth=5;x.beginPath();x.moveTo(px,py+22);x.lineTo(px,py-30);x.stroke();
-  x.beginPath();x.moveTo(px-20,py-24);x.lineTo(px+20,py-24);x.stroke();}
- // grass + rocks
- x.strokeStyle='#6d7a4a';x.lineWidth=3;
- for(const g of grass){let gx=g.x-camX,gy=g.y-camY;if(gx<-30||gx>1820||gy<-30||gy>1050)continue;
-  x.beginPath();x.moveTo(gx,gy);x.lineTo(gx-5,gy-g.s);x.moveTo(gx,gy);x.lineTo(gx+2,gy-g.s-4);x.moveTo(gx,gy);x.lineTo(gx+7,gy-g.s+2);x.stroke();}
- for(const r of rocks){let rx=r.x-camX,ry=r.y-camY;if(rx<-80||rx>1870||ry<-80||ry>1100)continue;
-  x.fillStyle='rgba(27,33,44,.25)';x.beginPath();x.ellipse(rx+8,ry+r.s*.55,r.s,r.s*.32,0,0,TAU);x.fill();
-  x.fillStyle='#b8ab90';x.beginPath();x.moveTo(rx-r.s,ry+r.s*.5);x.lineTo(rx-r.s*.3,ry-r.s*.7);x.lineTo(rx+r.s*.6,ry-r.s*.4);x.lineTo(rx+r.s,ry+r.s*.5);x.closePath();x.fill();
-  x.strokeStyle='#1b212c';x.lineWidth=2.5;x.stroke();}
+/* SALT LINE — six regions, eighteen substations, six modules, four endings.
+   Mira runs the salt basin reconnecting substations before harvester DANTE
+   strips them. Every substation offers two physical levers in the dirt:
+   A powers the outpost (+22 SOULS) and lets DANTE roll on, B raises the
+   detour gate (DANTE +220m) and leaves the outpost dark. */
+const view = document.getElementById('view');
+const ctx = view.getContext('2d');
+const WORLD_W = 5400, WORLD_H = 3600, TAU = Math.PI * 2;
+let rngState = 987654321;
+function rand() { rngState = (rngState * 1103515245 + 12345) & 0x7fffffff; return rngState / 0x7fffffff; }
+
+const REGIONS = [
+  { name: 'CRACKED SALT FLATS', ground: '#eae2d0', patch: '#dbcfb4' },
+  { name: 'OLD PIPE CANYON',    ground: '#e4d6be', patch: '#cab28d' },
+  { name: 'BRINE TERRACES',     ground: '#ebe0c7', patch: '#d7c7a5' },
+  { name: 'TERRACE MINE',       ground: '#e1d3b9', patch: '#cab590' },
+  { name: 'REFLECTOR WOODS',    ground: '#e8dfc5', patch: '#d3c39d' },
+  { name: 'CRATER DAM',         ground: '#ded1bb', patch: '#c5af8e' }
+];
+const SUB_NAMES = ['Signal Tower','Valve Bridge','Brine Dock','Terrace Wall','Prism Field','Dam Core',
+  'Salt Post','Pipe Yard','Lagoon Gate','Mine Lift','Mirror Row','Crater Rim',
+  'East Relay','Canyon Mouth','Pool Station','Ore Steps','Sun Array','North Lock'];
+const MODULES = ['ARC DASH','DOUBLE FUSE','RAIL WEDGE','ROUTE RADAR','LONG HOOK','EMERGENCY FLARE'];
+
+// Substations on a webbed 3 x 6 lattice; roads join neighbours and diagonals.
+const subs = [];
+for (let row = 0; row < 3; row++) for (let col = 0; col < 6; col++) {
+  const i = row * 6 + col;
+  subs.push({ i, x: 520 + col * 880 + (row % 2 ? 160 : -60),
+              y: 620 + row * 1180 + (col % 2 ? 120 : -80),
+              region: col, name: SUB_NAMES[i], state: 'open', choice: null });
 }
-function outpost(g,camX,camY){let ox=g.x+330-camX,oy=g.y-190-camY;if(ox<-260||ox>2050||oy<-260||oy>1180)return;
- let lit=g.choice=='A',dark=g.choice=='B';
- x.fillStyle='rgba(27,33,44,.25)';x.beginPath();x.ellipse(ox+10,oy+52,120,26,0,0,TAU);x.fill();
- x.fillStyle='#cbbfa5';x.beginPath();x.ellipse(ox,oy+46,118,30,0,0,TAU);x.fill();x.strokeStyle='#1b212c';x.lineWidth=2.5;x.stroke();
- x.fillStyle=dark?'#5a5348':lit?'#fff3d6':'#efe6d2';
- x.beginPath();x.arc(ox,oy+44,74,Math.PI,0);x.closePath();x.fill();x.stroke();
- x.strokeStyle='rgba(27,33,44,.5)';x.beginPath();x.arc(ox,oy+44,50,Math.PI,0);x.stroke();
- x.fillStyle=lit?'#ffd166':dark?'#333':'#8a7f68';rr(ox-16,oy+8,32,36,6);x.fill();x.strokeStyle='#1b212c';x.stroke();
- // turbine
- let tx=ox+104,ty=oy-6;x.strokeStyle='#3c4654';x.lineWidth=5;x.beginPath();x.moveTo(tx,ty+56);x.lineTo(tx,ty-34);x.stroke();
- x.lineWidth=4;for(let i=0;i<3;i++){let a=S.time*.05+i*TAU/3;x.beginPath();x.moveTo(tx,ty-34);x.lineTo(tx+Math.cos(a)*34,ty-34+Math.sin(a)*34);x.stroke();}
- if(dark){x.fillStyle='rgba(40,40,44,.55)';for(let i=0;i<4;i++){x.beginPath();x.arc(ox-30+i*22,oy-52-i*16,16+i*5,0,TAU);x.fill();}}
- badge(ox,oy-58,dark?'OUTPOST DARK':lit?'OUTPOST LIT':'OUTPOST',dark?'#3a3f47':'#fff8e8',dark?'#fff':'#1b212c',15);}
-function substation(g,camX,camY){let gx=g.x-camX,gy=g.y-camY;if(gx<-340||gx>2120||gy<-340||gy>1260)return;
- let active=cur()&&g.i==cur().i&&g.state=='open';
- x.fillStyle='rgba(27,33,44,.28)';x.beginPath();x.ellipse(gx+12,gy+66,128,28,0,0,TAU);x.fill();
- x.fillStyle='#b9b2a2';rr(gx-118,gy-58,236,128,14);x.fill();x.strokeStyle='#1b212c';x.lineWidth=3;x.stroke();
- x.fillStyle='#9d9687';rr(gx-118,gy+44,236,26,10);x.fill();
- // transformer
- x.fillStyle=g.state=='stripped'?'#4a3436':'#39424f';rr(gx-52,gy-44,104,84,10);x.fill();x.stroke();
- x.fillStyle=g.state=='stripped'?'#e63946':'#ffd166';
- for(let i=-1;i<2;i++){x.beginPath();x.arc(gx+i*34,gy-58,13,0,TAU);x.fill();x.strokeStyle='#1b212c';x.lineWidth=2.5;x.stroke();}
- x.fillStyle='#fff';x.font='bold 19px Arial';x.textAlign='center';x.fillText('S'+String(g.i+1).padStart(2,'0'),gx,gy+8);
- if(active){x.strokeStyle='#0ea5e9';x.lineWidth=5;x.setLineDash([14,10]);
-  x.beginPath();x.arc(gx,gy+4,150+Math.sin(S.time*.12)*6,0,TAU);x.stroke();x.setLineDash([]);}
- // levers
- for(const side of['A','B']){let p=socketPos(g,side),px=p.x-camX,py=p.y-camY;
-  let col=side=='A'?'#0ea5e9':'#f59e0b',chosen=g.choice==side;
-  x.strokeStyle=col;x.lineWidth=8;x.beginPath();x.moveTo(gx,gy+40);x.lineTo(px,py);x.stroke();
-  x.fillStyle='#39424f';rr(px-42,py-26,84,56,10);x.fill();x.strokeStyle='#1b212c';x.lineWidth=3;x.stroke();
-  x.fillStyle=chosen?'#7CFC9A':col;x.beginPath();x.arc(px,py-14,20,0,TAU);x.fill();x.stroke();
-  x.strokeStyle='#1b212c';x.lineWidth=7;x.beginPath();x.moveTo(px,py+16);x.lineTo(px+(chosen?22:-16),py-24);x.stroke();
-  x.fillStyle='#fff';x.font='bold 20px Arial';x.fillText(side,px,py+22);}
- outpost(g,camX,camY);}
-function hero(camX,camY){let hx=S.px-camX,hy=S.py-camY,bob=Math.sin(S.time*.35)*3;
- x.fillStyle='rgba(27,33,44,.35)';x.beginPath();x.ellipse(hx+6,hy+34,30,10,0,0,TAU);x.fill();
- x.fillStyle='#20303f';x.beginPath();x.moveTo(hx-20,hy+32);x.lineTo(hx-12,hy-16+bob);x.lineTo(hx+14,hy-16+bob);x.lineTo(hx+22,hy+32);x.closePath();x.fill();
- x.strokeStyle='#10161f';x.lineWidth=3;x.stroke();
- x.fillStyle='#f2b33d';x.beginPath();x.arc(hx,hy-30+bob,21,Math.PI,0);x.closePath();x.fill();x.stroke();
- x.fillStyle='#ffe1b0';x.beginPath();x.arc(hx,hy-24+bob,13,0,TAU);x.fill();
- x.fillStyle='#0ea5e9';rr(hx+16,hy-14+bob,13,34,6);x.fill();x.strokeStyle='#10161f';x.stroke();
- badge(hx-58,hy-40,'MIRA','#fff8e8','#1b212c',16);}
-function dante(camX,camY){let d=S.dante,dx=d.x-camX,dy=d.y-camY;
- // intent line to target
- let t=G[d.target];x.strokeStyle='rgba(230,57,70,.85)';x.lineWidth=4;x.setLineDash([12,12]);
- x.beginPath();x.moveTo(dx,dy);x.lineTo(t.x-camX,t.y-camY);x.stroke();x.setLineDash([]);
- x.fillStyle='rgba(230,57,70,.16)';x.beginPath();x.moveTo(dx,dy);
- x.arc(dx,dy,190,Math.atan2(t.y-d.y,t.x-d.x)-.42,Math.atan2(t.y-d.y,t.x-d.x)+.42);x.closePath();x.fill();
- x.fillStyle='rgba(27,33,44,.4)';x.beginPath();x.ellipse(dx+10,dy+52,86,20,0,0,TAU);x.fill();
- x.fillStyle='#2b2f36';rr(dx-78,dy+18,156,42,18);x.fill();x.strokeStyle='#10161f';x.lineWidth=3;x.stroke();
- x.fillStyle='#8a8f98';for(let i=-3;i<4;i++){x.beginPath();x.arc(dx+i*21,dy+39,9,0,TAU);x.fill();}
- x.fillStyle='#c1442e';rr(dx-62,dy-42,124,66,12);x.fill();x.stroke();
- x.fillStyle='#e63946';rr(dx-40,dy-30,80,30,8);x.fill();
- x.fillStyle='#39424f';rr(dx+42,dy-66,26,34,6);x.fill();x.stroke();
- x.fillStyle='rgba(40,40,44,.6)';for(let i=0;i<3;i++){x.beginPath();x.arc(dx+56+i*18,dy-84-i*20,15+i*6,0,TAU);x.fill();}
- x.fillStyle='#d7dde6';for(let i=0;i<5;i++){x.beginPath();x.moveTo(dx-84,dy-28+i*16);x.lineTo(dx-112,dy-20+i*16);x.lineTo(dx-84,dy-12+i*16);x.fill();}
- badge(dx,dy-104,'HARVESTER DANTE','#c81f2e','#fff',17);}
-function distDante(){let g=cur();if(!g)return 0;return Math.max(9,Math.round(Math.hypot(S.dante.x-g.x,S.dante.y-g.y)/18));}
-function hud(heroText){x.fillStyle='#20242c';x.fillRect(0,0,1280,52);
- x.fillStyle='#f59e0b';x.fillRect(0,52,1280,4);
- let g=cur();x.textAlign='left';x.textBaseline='middle';
- badge(96,26,'● '+(g?REGIONS[g.region].n:'BASIN SAVED'),'#2b313c','#7dd3fc',14);
- x.textAlign='left';x.fillStyle='#94a3b8';x.font='bold 15px Arial';x.fillText('GRID',228,27);
- x.fillStyle='#fff';x.font='bold 24px Arial';
- x.fillText(String(S.resolved).padStart(2,'0')+'/18',290,27);
- // one giant hero verdict, two supporting counters only
- x.fillStyle='#c81f2e';rr(545,0,190,52,0);x.fill();
- x.fillStyle='#fff';x.textAlign='center';x.font='bold 15px Arial';x.fillText(heroText.includes('/')?'GRID':'DANTE',592,28);
- x.fillStyle='#ffd166';x.font='bold 34px Arial';x.fillText(heroText.replace('DANTE ',''),672,28);
- x.textAlign='right';x.fillStyle='#94a3b8';x.font='bold 15px Arial';x.fillText('SOULS',1006,27);
- x.fillStyle='#fff';x.font='bold 24px Arial';x.fillText(S.souls,1062,27);
- badge(1148,26,'M  ATLAS','#2b313c','#fff',15);
- badge(1236,26,'V  SFX','#2b313c','#fff',15);
- if(S.msgT>0){badge(640,690,S.msg,'#20242c','#fff',18);}}
-function choiceBadges(camX,camY){let g=cur();if(!g||g.state!='open'||S.mode!='play')return;
- let a=socketPos(g,'A'),b=socketPos(g,'B');
- badge(a.x-camX,a.y-camY-72,'[E] POWER OUTPOST  +22 SOULS','#0b3b4d','#fff',18);
- badge(b.x-camX,b.y-camY-72,'B · DETOUR +220m','#7a4a00','#fff',18);}
-function drawAtlas(){x.fillStyle='#e9e1cf';x.fillRect(0,56,1280,664);
- for(let c=0;c<6;c++){x.fillStyle=REGIONS[c].c;x.fillRect(20+c*148,120,148,500);
-  x.fillStyle='#1b212c';x.font='bold 13px Arial';x.textAlign='center';
-  let words=REGIONS[c].n.split(' ');x.fillText(words.slice(0,2).join(' '),94+c*148,140);}
- const ax=v=>60+v/W*880,ay=v=>150+v/H*450;
- x.strokeStyle='#8d8578';x.lineWidth=7;x.lineCap='round';
- for(const[a,b]of EDGES){x.beginPath();x.moveTo(ax(G[a].x),ay(G[a].y));x.lineTo(ax(G[b].x),ay(G[b].y));x.stroke();}
- for(const g of G){x.fillStyle=g.state=='done'?(g.choice=='A'?'#0ea5e9':'#f59e0b'):g.state=='stripped'?'#e63946':'#fff';
-  x.beginPath();x.arc(ax(g.x),ay(g.y),17,0,TAU);x.fill();x.strokeStyle='#1b212c';x.lineWidth=3;x.stroke();
-  x.fillStyle='#1b212c';x.font='bold 13px Arial';x.textAlign='center';x.fillText(g.i+1,ax(g.x),ay(g.y)+1);}
- x.fillStyle='#f2b33d';x.beginPath();x.arc(ax(S.px),ay(S.py),11,0,TAU);x.fill();x.stroke();
- x.fillStyle='#e63946';x.beginPath();x.arc(ax(S.dante.x),ay(S.dante.y),13,0,TAU);x.fill();x.stroke();
- // right catalogue
- x.fillStyle='#20242c';rr(950,96,310,560,16);x.fill();
- x.fillStyle='#fff';x.textAlign='left';x.font='bold 24px Arial';x.fillText('6 FIELD MODULES',976,132);
- const mods=['ARC DASH','DOUBLE FUSE','RAIL WEDGE','ROUTE RADAR','LONG HOOK','EMERGENCY FLARE'];
- mods.forEach((m,i)=>{x.fillStyle=i<S.modules?'#38bdf8':'#475569';rr(976,156+i*52,258,40,10);x.fill();
-  x.fillStyle='#fff';x.font='bold 15px Arial';x.fillText((i+1)+'  '+m+(i<S.modules?'  ✓':'  LOCKED'),990,177+i*52);});
- x.font='bold 19px Arial';x.fillStyle='#ffd166';
- x.fillText('18 SUBSTATIONS',976,500);x.fillText('4 ENDINGS',976,536);
- x.fillStyle='#cbd5e1';x.font='16px Arial';
- x.fillText('Whole Network · Kind Peace',976,570);x.fillText('Split Basin · Harvester Wins',976,598);
- hud((S.resolved)+'/18');}
-function frame(){S.time++;if(eCool>0)eCool--;if(S.msgT>0)S.msgT--;
- if(S.mode=='play'&&!S.atlas){let vx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
-  let vy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);
-  let m=Math.hypot(vx,vy);if(m){S.px+=vx/m*6.4;S.py+=vy/m*6.4;S.face=Math.atan2(vy,vx);}
-  S.px=Math.max(60,Math.min(W-60,S.px));S.py=Math.max(60,Math.min(H-60,S.py));
-  // DANTE creeps toward current substation along straight intent, rubber-banded
-  let g=cur();if(g){S.dante.target=g.i;let dx=g.x-S.dante.x,dy=g.y-S.dante.y,dd=Math.hypot(dx,dy);
-   if(dd>520){S.dante.x+=dx/dd*1.5;S.dante.y+=dy/dd*1.5;}}}
- let tx=Math.max(0,Math.min(W-1778,S.px-889)),ty=Math.max(0,Math.min(H-922,S.py-461));
- if(S.shotCam){tx=Math.max(0,Math.min(W-1778,S.shotCam.x));ty=Math.max(0,Math.min(H-922,S.shotCam.y));}
- S.cam.x+=(tx-S.cam.x)*.18;S.cam.y+=(ty-S.cam.y)*.18;
- let camX=S.cam.x,camY=S.cam.y;
- // wide basin camera: world fills the frame under the slim HUD strip
- x.save();x.translate(0,56);x.scale(.72,.72);
- drawWorld(camX,camY);
- for(const g of G)substation(g,camX,camY);
- dante(camX,camY);hero(camX,camY);choiceBadges(camX,camY);
- x.restore();
- if(S.atlas)drawAtlas();else hud('DANTE '+distDante()+'m');
- if(S.mode=='start'){x.fillStyle='rgba(20,24,32,.72)';x.fillRect(0,0,1280,720);
-  x.textAlign='center';x.fillStyle='#ffd166';x.font='bold 92px Arial';x.fillText('SALT LINE',640,210);
-  x.fillStyle='#fff';x.font='bold 27px Arial';
-  x.fillText('6 REGIONS · 18 SUBSTATIONS · 6 MODULES · 4 ENDINGS',640,268);
-  x.font='23px Arial';x.fillText('Reconnect every substation before DANTE strips it.',640,330);
-  x.fillText('At each lever:  A powers the outpost (+22 SOULS)  ·  B raises the detour (+220m)',640,372);
-  x.fillText('WASD walk · E throw lever · M atlas',640,424);
-  x.fillStyle='#f59e0b';rr(520,470,240,64,14);x.fill();
-  x.fillStyle='#1b212c';x.font='bold 30px Arial';x.fillText('▶  START',640,504);}
- requestAnimationFrame(frame);}
-// deterministic shot staging
-const q=new URLSearchParams(location.search).get('shot');
-function stage(name){S.mode='play';
- if(name=='cover'){S.step=5;S.resolved=5;S.souls=96;S.power=78;S.modules=2;
-  for(let i=0;i<5;i++){G[i].state='done';G[i].choice=i%2?'B':'A';}
-  let g=G[5];S.px=g.x-190;S.py=g.y+150;S.dante.x=g.x-620;S.dante.y=g.y-60;
-  S.shotCam={x:g.x-889,y:g.y-430};}
- if(name=='consequence'){S.step=8;S.resolved=8;S.souls=140;S.power=44;S.modules=3;
-  for(let i=0;i<8;i++){G[i].state='done';G[i].choice=i==5?'B':(i%2?'B':'A');}
-  blocked.add(ekey(5,11));let g=G[8];S.px=g.x-160;S.py=g.y+180;S.dante.x=g.x-560;S.dante.y=g.y-200;
-  S.msg='OUTPOST DARK · DETOUR RAISED · DANTE REROUTING +220m';S.msgT=9999;
-  S.shotCam={x:g.x-889,y:g.y-430};}
- if(name=='atlas'){S.step=10;S.resolved=10;S.souls=182;S.power=86;S.modules=4;S.atlas=true;
-  for(let i=0;i<11;i++){G[i].state='done';G[i].choice=i%3?'A':'B';}
-  G[12].state='stripped';S.px=G[11].x;S.py=G[11].y;S.dante.x=G[12].x;S.dante.y=G[12].y;}
- if(name=='failure'){S.step=12;S.resolved=11;S.souls=204;S.power=31;S.modules=4;
-  for(let i=0;i<11;i++){G[i].state='done';G[i].choice=i%3?'A':'B';}
-  G[12].state='stripped';let g=G[12];S.px=g.x-300;S.py=g.y+260;S.dante.x=g.x-120;S.dante.y=g.y-40;
-  S.msg='S13 STRIPPED · -42 SOULS · WEST ROAD CUT — RACE TO REFLECTOR WOODS';
-  S.msgT=9999;S.shotCam={x:g.x-889,y:g.y-430};}
- S.cam.x=S.shotCam?S.shotCam.x:Math.max(0,S.px-889);S.cam.y=S.shotCam?S.shotCam.y:Math.max(0,S.py-461);}
-if(q)stage(q);else{S.cam.x=Math.max(0,S.px-889);S.cam.y=Math.max(0,S.py-461);}
-function fit(){let s=q?1:Math.min(innerWidth/1280,innerHeight/720);
- document.getElementById('wrap').style.transform='translate(-50%,-50%) scale('+s+')';}
-addEventListener('resize',fit);fit();frame();
-window.__game={S,G,route,solveAll,resolve};
+const roads = [];
+function linkRoad(a, b) {
+  if (!roads.some(e => (e[0] === a && e[1] === b) || (e[0] === b && e[1] === a))) roads.push([a, b]);
+}
+for (let row = 0; row < 3; row++) for (let col = 0; col < 6; col++) {
+  const i = row * 6 + col;
+  if (col < 5) linkRoad(i, i + 1);
+  if (row < 2) linkRoad(i, i + 6);
+  if (row < 2 && col < 5) linkRoad(i, i + 7);
+  if (row < 2 && col > 0) linkRoad(i, i + 5);
+}
+const blockedRoads = new Set();
+const roadKey = (a, b) => a < b ? a + '-' + b : b + '-' + a;
+
+// Dijkstra over the haul-road graph; detour gates remove their road.
+function findRoute(from, to) {
+  const dist = {}, prev = {}, queue = [from];
+  dist[from] = 0;
+  while (queue.length) {
+    const u = queue.shift();
+    if (u === to) break;
+    for (const [a, b] of roads) {
+      if (blockedRoads.has(roadKey(a, b))) continue;
+      const v = a === u ? b : b === u ? a : -1;
+      if (v < 0) continue;
+      const w = Math.hypot(subs[a].x - subs[b].x, subs[a].y - subs[b].y);
+      if (dist[v] == null || dist[u] + w < dist[v]) { dist[v] = dist[u] + w; prev[v] = u; queue.push(v); }
+    }
+  }
+  if (dist[to] == null) return null;
+  const path = [to];
+  while (path[0] !== from) path.unshift(prev[path[0]]);
+  return { path, len: dist[to] };
+}
+function countReachable() { let ok = 0; for (let i = 0; i < 18; i++) if (findRoute(0, i)) ok++; return ok; }
+
+const game = {
+  mode: 'start', px: subs[0].x - 260, py: subs[0].y + 200, facing: 0,
+  step: 0, souls: 80, power: 78, resolved: 0, modules: 2,
+  dante: { x: subs[0].x + 900, y: subs[0].y - 300, target: 0 },
+  camX: 0, camY: 0, tick: 0, message: '', messageTicks: 0,
+  atlas: false, ended: false, shotCam: null
+};
+const held = {};
+let leverCooldown = 0;
+
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  held[k] = true;
+  if (game.mode === 'start' && (k === 'enter' || k === ' ')) { game.mode = 'play'; return; }
+  if (k === 'm' && game.mode === 'play') game.atlas = !game.atlas;
+  if (k === 'e' && !e.repeat && game.mode === 'play' && !game.atlas) throwLever();
+  if ([' ', 'arrowup', 'arrowdown'].includes(k)) e.preventDefault();
+});
+addEventListener('keyup', e => { held[e.key.toLowerCase()] = false; });
+view.addEventListener('click', () => { if (game.mode === 'start') game.mode = 'play'; });
+
+function currentSub() { return subs[Math.min(17, game.step)]; }
+function leverPos(sub, side) { return { x: sub.x + (side === 'A' ? -190 : 190), y: sub.y + 150 }; }
+
+function throwLever() {
+  if (leverCooldown > 0) return;
+  leverCooldown = 18;
+  const sub = currentSub();
+  if (!sub || sub.state !== 'open') return;
+  for (const side of ['A', 'B']) {
+    const p = leverPos(sub, side);
+    if (Math.hypot(game.px - p.x, game.py - p.y) < 95) { settle(sub, side); return; }
+  }
+  game.message = 'STEP TO A LEVER — A POWERS THE OUTPOST · B RAISES THE DETOUR';
+  game.messageTicks = 160;
+}
+function settle(sub, side) {
+  sub.state = 'done'; sub.choice = side; game.resolved++;
+  if (side === 'A') {
+    game.souls += 22;
+    game.power = Math.min(120, game.power + 35);
+    game.message = '+22 SOULS · OUTPOST LIT · DANTE UNHINDERED';
+  } else {
+    const road = roads.find(e => e.includes(sub.i) && e.some(v => v !== sub.i && subs[v].state === 'open'));
+    if (road) blockedRoads.add(roadKey(road[0], road[1]));
+    game.message = 'DETOUR RAISED · DANTE +220m · OUTPOST DARK';
+  }
+  game.messageTicks = 220;
+  game.step++;
+  if (game.step >= 18) { game.ended = true; game.message = 'ALL 18 SUBSTATIONS CONNECTED'; }
+}
+
+// Seeded scenery scattered once across the basin.
+const lakes = [], boulders = [], tufts = [], poles = [];
+for (let i = 0; i < 34; i++) lakes.push({ x: 300 + rand() * 4800, y: 300 + rand() * 3000, rx: 120 + rand() * 260, ry: 60 + rand() * 130, rot: rand() * 3 });
+for (let i = 0; i < 420; i++) boulders.push({ x: rand() * WORLD_W, y: rand() * WORLD_H, s: 14 + rand() * 36 });
+for (let i = 0; i < 1600; i++) tufts.push({ x: rand() * WORLD_W, y: rand() * WORLD_H, s: 8 + rand() * 14 });
+for (const [a, b] of roads) for (let t = .25; t < 1; t += .25)
+  poles.push({ x: subs[a].x + (subs[b].x - subs[a].x) * t, y: subs[a].y + (subs[b].y - subs[a].y) * t });
+
+function roundRect(a, b, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(a + r, b);
+  ctx.arcTo(a + w, b, a + w, b + h, r); ctx.arcTo(a + w, b + h, a, b + h, r);
+  ctx.arcTo(a, b + h, a, b, r); ctx.arcTo(a, b, a + w, b, r);
+  ctx.closePath();
+}
+function tag(tx, ty, text, bg, fg, size) {
+  ctx.font = 'bold ' + (size || 17) + 'px Arial';
+  const w = ctx.measureText(text).width + 22;
+  ctx.fillStyle = bg; roundRect(tx - w / 2, ty - 15, w, 30, 8); ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = '#1b212c'; ctx.stroke();
+  ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, tx, ty + 1);
+}
+
+function paintBasin(camX, camY) {
+  for (let c = 0; c < 6; c++) {
+    ctx.fillStyle = REGIONS[c].ground;
+    ctx.fillRect(c * 900 - camX, -camY, 900, WORLD_H);
+    ctx.fillStyle = REGIONS[c].patch;
+    for (let i = 0; i < 14; i++) {
+      const bx = c * 900 + ((i * 337) % 820), by = (i * 613) % 3400;
+      ctx.beginPath(); ctx.ellipse(bx - camX, by - camY, 190, 90, (i % 5) * .6, 0, TAU); ctx.fill();
+    }
+  }
+  // Cliff strata with cast shadow faces.
+  for (let i = 0; i < 46; i++) {
+    const cx = (i * 887) % WORLD_W - camX, cy = (i * 1291) % WORLD_H - camY;
+    if (cx < -420 || cx > 2200 || cy < -260 || cy > 1280) continue;
+    const w = 180 + (i % 5) * 70;
+    ctx.fillStyle = 'rgba(27,33,44,.20)';
+    ctx.beginPath(); ctx.moveTo(cx + 26, cy + 34); ctx.lineTo(cx + w + 26, cy + 34);
+    ctx.lineTo(cx + w - 40, cy + 64); ctx.lineTo(cx - 40, cy + 64); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#c8b691';
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + w, cy);
+    ctx.lineTo(cx + w - 46, cy + 34); ctx.lineTo(cx - 46, cy + 34); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(27,33,44,.55)'; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,248,230,.8)';
+    ctx.beginPath(); ctx.moveTo(cx + 8, cy + 8); ctx.lineTo(cx + w - 8, cy + 8); ctx.stroke();
+    ctx.strokeStyle = 'rgba(120,100,70,.6)';
+    ctx.beginPath(); ctx.moveTo(cx + 2, cy + 20); ctx.lineTo(cx + w - 2, cy + 20); ctx.stroke();
+  }
+  // Crystalline salt polygons and cracks.
+  ctx.strokeStyle = 'rgba(150,135,105,.45)'; ctx.lineWidth = 2;
+  for (let i = 0; i < 90; i++) {
+    const cx = (i * 613) % WORLD_W - camX, cy = (i * 977) % WORLD_H - camY;
+    if (cx < -160 || cx > 1940 || cy < -160 || cy > 1160) continue;
+    const r = 34 + (i % 4) * 16;
+    ctx.beginPath();
+    for (let k = 0; k < 6; k++) {
+      const a = k * TAU / 6 + i, px = cx + Math.cos(a) * r, py = cy + Math.sin(a) * r * .62;
+      k ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+    }
+    ctx.closePath(); ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(120,105,80,.35)';
+  for (let i = 0; i < 130; i++) {
+    const cx = (i * 733) % WORLD_W - camX, cy = (i * 1049) % WORLD_H - camY;
+    if (cx < -200 || cx > 1980 || cy < -200 || cy > 1120) continue;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + 70, cy + 26); ctx.lineTo(cx + 130, cy + 8); ctx.stroke();
+  }
+  // Brine lakes with a pale salt rim.
+  for (const lake of lakes) {
+    const lx = lake.x - camX, ly = lake.y - camY;
+    if (lx < -420 || lx > 1950 || ly < -300 || ly > 1150) continue;
+    ctx.save(); ctx.translate(lx, ly); ctx.rotate(lake.rot);
+    ctx.fillStyle = '#f4ecd8';
+    ctx.beginPath(); ctx.ellipse(4, 6, lake.rx + 14, lake.ry + 12, 0, 0, TAU); ctx.fill();
+    const grad = ctx.createLinearGradient(-lake.rx, 0, lake.rx, 0);
+    grad.addColorStop(0, '#37c8d8'); grad.addColorStop(1, '#1599b8');
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.ellipse(0, 0, lake.rx, lake.ry, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 3; ctx.setLineDash([4, 14]);
+    ctx.beginPath(); ctx.ellipse(0, 0, lake.rx - 16, lake.ry - 12, 0, 0, TAU); ctx.stroke();
+    ctx.setLineDash([]); ctx.restore();
+  }
+  // Haul roads; a raised detour gate bars its road with hazard stripes.
+  for (const [a, b] of roads) {
+    const ax = subs[a].x - camX, ay = subs[a].y - camY, bx = subs[b].x - camX, by = subs[b].y - camY;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#8d8578'; ctx.lineWidth = 54;
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+    ctx.strokeStyle = '#a79d8c'; ctx.lineWidth = 46;
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,250,235,.8)'; ctx.lineWidth = 3; ctx.setLineDash([26, 30]);
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.setLineDash([]);
+    if (blockedRoads.has(roadKey(a, b))) {
+      const mx = (ax + bx) / 2, my = (ay + by) / 2;
+      ctx.fillStyle = '#f59e0b'; roundRect(mx - 46, my - 16, 92, 32, 6); ctx.fill();
+      ctx.strokeStyle = '#1b212c'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.fillStyle = '#1b212c';
+      for (let i = -3; i < 4; i++) ctx.fillRect(mx + i * 13 - 3, my - 16, 6, 32);
+    }
+  }
+  // Cable trenches and poles beside the roads.
+  ctx.strokeStyle = 'rgba(27,33,44,.55)'; ctx.lineWidth = 5;
+  for (const [a, b] of roads) {
+    ctx.beginPath();
+    ctx.moveTo(subs[a].x - camX, subs[a].y + 40 - camY);
+    ctx.lineTo(subs[b].x - camX, subs[b].y + 40 - camY);
+    ctx.stroke();
+  }
+  for (const pole of poles) {
+    const px = pole.x - camX, py = pole.y - camY;
+    if (px < -60 || px > 1850 || py < -60 || py > 1080) continue;
+    ctx.strokeStyle = '#4a4238'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(px, py + 22); ctx.lineTo(px, py - 30); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(px - 20, py - 24); ctx.lineTo(px + 20, py - 24); ctx.stroke();
+  }
+  ctx.strokeStyle = '#6d7a4a'; ctx.lineWidth = 3;
+  for (const tuft of tufts) {
+    const gx = tuft.x - camX, gy = tuft.y - camY;
+    if (gx < -30 || gx > 1820 || gy < -30 || gy > 1050) continue;
+    ctx.beginPath();
+    ctx.moveTo(gx, gy); ctx.lineTo(gx - 5, gy - tuft.s);
+    ctx.moveTo(gx, gy); ctx.lineTo(gx + 2, gy - tuft.s - 4);
+    ctx.moveTo(gx, gy); ctx.lineTo(gx + 7, gy - tuft.s + 2);
+    ctx.stroke();
+  }
+  for (const rock of boulders) {
+    const rx = rock.x - camX, ry = rock.y - camY;
+    if (rx < -80 || rx > 1870 || ry < -80 || ry > 1100) continue;
+    ctx.fillStyle = 'rgba(27,33,44,.25)';
+    ctx.beginPath(); ctx.ellipse(rx + 8, ry + rock.s * .55, rock.s, rock.s * .32, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#b8ab90';
+    ctx.beginPath();
+    ctx.moveTo(rx - rock.s, ry + rock.s * .5);
+    ctx.lineTo(rx - rock.s * .3, ry - rock.s * .7);
+    ctx.lineTo(rx + rock.s * .6, ry - rock.s * .4);
+    ctx.lineTo(rx + rock.s, ry + rock.s * .5);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#1b212c'; ctx.lineWidth = 2.5; ctx.stroke();
+  }
+}
+
+function paintOutpost(sub, camX, camY) {
+  const ox = sub.x + 330 - camX, oy = sub.y - 190 - camY;
+  if (ox < -260 || ox > 2050 || oy < -260 || oy > 1180) return;
+  const lit = sub.choice === 'A', dark = sub.choice === 'B';
+  ctx.fillStyle = 'rgba(27,33,44,.25)';
+  ctx.beginPath(); ctx.ellipse(ox + 10, oy + 52, 120, 26, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#cbbfa5';
+  ctx.beginPath(); ctx.ellipse(ox, oy + 46, 118, 30, 0, 0, TAU); ctx.fill();
+  ctx.strokeStyle = '#1b212c'; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.fillStyle = dark ? '#5a5348' : lit ? '#fff3d6' : '#efe6d2';
+  ctx.beginPath(); ctx.arc(ox, oy + 44, 74, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = 'rgba(27,33,44,.5)';
+  ctx.beginPath(); ctx.arc(ox, oy + 44, 50, Math.PI, 0); ctx.stroke();
+  ctx.fillStyle = lit ? '#ffd166' : dark ? '#333' : '#8a7f68';
+  roundRect(ox - 16, oy + 8, 32, 36, 6); ctx.fill();
+  ctx.strokeStyle = '#1b212c'; ctx.stroke();
+  const tx = ox + 104, ty = oy - 6;
+  ctx.strokeStyle = '#3c4654'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(tx, ty + 56); ctx.lineTo(tx, ty - 34); ctx.stroke();
+  ctx.lineWidth = 4;
+  for (let i = 0; i < 3; i++) {
+    const a = game.tick * .05 + i * TAU / 3;
+    ctx.beginPath(); ctx.moveTo(tx, ty - 34);
+    ctx.lineTo(tx + Math.cos(a) * 34, ty - 34 + Math.sin(a) * 34); ctx.stroke();
+  }
+  if (dark) {
+    ctx.fillStyle = 'rgba(40,40,44,.55)';
+    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(ox - 30 + i * 22, oy - 52 - i * 16, 16 + i * 5, 0, TAU); ctx.fill(); }
+  }
+  tag(ox, oy - 58, dark ? 'OUTPOST DARK' : lit ? 'OUTPOST LIT' : 'OUTPOST',
+      dark ? '#3a3f47' : '#fff8e8', dark ? '#fff' : '#1b212c', 15);
+}
+
+function paintSubstation(sub, camX, camY) {
+  const gx = sub.x - camX, gy = sub.y - camY;
+  if (gx < -340 || gx > 2120 || gy < -340 || gy > 1260) return;
+  const active = currentSub() && sub.i === currentSub().i && sub.state === 'open';
+  ctx.fillStyle = 'rgba(27,33,44,.28)';
+  ctx.beginPath(); ctx.ellipse(gx + 12, gy + 66, 128, 28, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#b9b2a2'; roundRect(gx - 118, gy - 58, 236, 128, 14); ctx.fill();
+  ctx.strokeStyle = '#1b212c'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = '#9d9687'; roundRect(gx - 118, gy + 44, 236, 26, 10); ctx.fill();
+  ctx.fillStyle = sub.state === 'stripped' ? '#4a3436' : '#39424f';
+  roundRect(gx - 52, gy - 44, 104, 84, 10); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = sub.state === 'stripped' ? '#e63946' : '#ffd166';
+  for (let i = -1; i < 2; i++) {
+    ctx.beginPath(); ctx.arc(gx + i * 34, gy - 58, 13, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#1b212c'; ctx.lineWidth = 2.5; ctx.stroke();
+  }
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 19px Arial'; ctx.textAlign = 'center';
+  ctx.fillText('S' + String(sub.i + 1).padStart(2, '0'), gx, gy + 8);
+  if (active) {
+    ctx.strokeStyle = '#0ea5e9'; ctx.lineWidth = 5; ctx.setLineDash([14, 10]);
+    ctx.beginPath(); ctx.arc(gx, gy + 4, 150 + Math.sin(game.tick * .12) * 6, 0, TAU); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  for (const side of ['A', 'B']) {
+    const p = leverPos(sub, side), px = p.x - camX, py = p.y - camY;
+    const colour = side === 'A' ? '#0ea5e9' : '#f59e0b';
+    const chosen = sub.choice === side;
+    ctx.strokeStyle = colour; ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.moveTo(gx, gy + 40); ctx.lineTo(px, py); ctx.stroke();
+    ctx.fillStyle = '#39424f'; roundRect(px - 42, py - 26, 84, 56, 10); ctx.fill();
+    ctx.strokeStyle = '#1b212c'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.fillStyle = chosen ? '#7cfc9a' : colour;
+    ctx.beginPath(); ctx.arc(px, py - 14, 20, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#1b212c'; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.moveTo(px, py + 16); ctx.lineTo(px + (chosen ? 22 : -16), py - 24); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 20px Arial'; ctx.fillText(side, px, py + 22);
+  }
+  paintOutpost(sub, camX, camY);
+}
+
+function paintMira(camX, camY) {
+  const hx = game.px - camX, hy = game.py - camY;
+  const bob = Math.sin(game.tick * .35) * 3;
+  ctx.fillStyle = 'rgba(27,33,44,.35)';
+  ctx.beginPath(); ctx.ellipse(hx + 6, hy + 34, 30, 10, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#20303f';
+  ctx.beginPath();
+  ctx.moveTo(hx - 20, hy + 32); ctx.lineTo(hx - 12, hy - 16 + bob);
+  ctx.lineTo(hx + 14, hy - 16 + bob); ctx.lineTo(hx + 22, hy + 32);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#10161f'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = '#f2b33d';
+  ctx.beginPath(); ctx.arc(hx, hy - 30 + bob, 21, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ffe1b0';
+  ctx.beginPath(); ctx.arc(hx, hy - 24 + bob, 13, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#0ea5e9'; roundRect(hx + 16, hy - 14 + bob, 13, 34, 6); ctx.fill();
+  ctx.strokeStyle = '#10161f'; ctx.stroke();
+  tag(hx - 58, hy - 40, 'MIRA', '#fff8e8', '#1b212c', 16);
+}
+
+function paintDante(camX, camY) {
+  const d = game.dante, dx = d.x - camX, dy = d.y - camY;
+  const target = subs[d.target];
+  ctx.strokeStyle = 'rgba(230,57,70,.85)'; ctx.lineWidth = 4; ctx.setLineDash([12, 12]);
+  ctx.beginPath(); ctx.moveTo(dx, dy); ctx.lineTo(target.x - camX, target.y - camY); ctx.stroke();
+  ctx.setLineDash([]);
+  const aim = Math.atan2(target.y - d.y, target.x - d.x);
+  ctx.fillStyle = 'rgba(230,57,70,.16)';
+  ctx.beginPath(); ctx.moveTo(dx, dy); ctx.arc(dx, dy, 190, aim - .42, aim + .42); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(27,33,44,.4)';
+  ctx.beginPath(); ctx.ellipse(dx + 10, dy + 52, 86, 20, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#2b2f36'; roundRect(dx - 78, dy + 18, 156, 42, 18); ctx.fill();
+  ctx.strokeStyle = '#10161f'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = '#8a8f98';
+  for (let i = -3; i < 4; i++) { ctx.beginPath(); ctx.arc(dx + i * 21, dy + 39, 9, 0, TAU); ctx.fill(); }
+  ctx.fillStyle = '#c1442e'; roundRect(dx - 62, dy - 42, 124, 66, 12); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#e63946'; roundRect(dx - 40, dy - 30, 80, 30, 8); ctx.fill();
+  ctx.fillStyle = '#39424f'; roundRect(dx + 42, dy - 66, 26, 34, 6); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(40,40,44,.6)';
+  for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(dx + 56 + i * 18, dy - 84 - i * 20, 15 + i * 6, 0, TAU); ctx.fill(); }
+  ctx.fillStyle = '#d7dde6';
+  for (let i = 0; i < 5; i++) {
+    ctx.beginPath();
+    ctx.moveTo(dx - 84, dy - 28 + i * 16);
+    ctx.lineTo(dx - 112, dy - 20 + i * 16);
+    ctx.lineTo(dx - 84, dy - 12 + i * 16);
+    ctx.fill();
+  }
+  tag(dx, dy - 104, 'HARVESTER DANTE', '#c81f2e', '#fff', 17);
+}
+
+function danteDistance() {
+  const sub = currentSub();
+  if (!sub) return 0;
+  return Math.max(9, Math.round(Math.hypot(game.dante.x - sub.x, game.dante.y - sub.y) / 18));
+}
+
+function paintHud(heroText) {
+  ctx.fillStyle = '#20242c'; ctx.fillRect(0, 0, 1280, 52);
+  ctx.fillStyle = '#f59e0b'; ctx.fillRect(0, 52, 1280, 4);
+  const sub = currentSub();
+  ctx.textBaseline = 'middle';
+  tag(96, 26, '● ' + (sub ? REGIONS[sub.region].name : 'BASIN SAVED'), '#2b313c', '#7dd3fc', 14);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 15px Arial'; ctx.fillText('GRID', 228, 27);
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 24px Arial';
+  ctx.fillText(String(game.resolved).padStart(2, '0') + '/18', 290, 27);
+  // One giant hero verdict, two supporting counters only.
+  ctx.fillStyle = '#c81f2e'; roundRect(545, 0, 190, 52, 0); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = 'bold 15px Arial';
+  ctx.fillText(heroText.includes('/') ? 'GRID' : 'DANTE', 592, 28);
+  ctx.fillStyle = '#ffd166'; ctx.font = 'bold 34px Arial';
+  ctx.fillText(heroText.replace('DANTE ', ''), 672, 28);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 15px Arial'; ctx.fillText('SOULS', 1006, 27);
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 24px Arial'; ctx.fillText(game.souls, 1062, 27);
+  tag(1148, 26, 'M  ATLAS', '#2b313c', '#fff', 15);
+  tag(1236, 26, 'V  SFX', '#2b313c', '#fff', 15);
+  if (game.messageTicks > 0) tag(640, 690, game.message, '#20242c', '#fff', 18);
+}
+
+function paintChoiceTags(camX, camY) {
+  const sub = currentSub();
+  if (!sub || sub.state !== 'open' || game.mode !== 'play') return;
+  const a = leverPos(sub, 'A'), b = leverPos(sub, 'B');
+  tag(a.x - camX, a.y - camY - 72, '[E] POWER OUTPOST  +22 SOULS', '#0b3b4d', '#fff', 18);
+  tag(b.x - camX, b.y - camY - 72, 'B · DETOUR +220m', '#7a4a00', '#fff', 18);
+}
+
+function paintAtlas() {
+  ctx.fillStyle = '#e9e1cf'; ctx.fillRect(0, 56, 1280, 664);
+  for (let c = 0; c < 6; c++) {
+    ctx.fillStyle = REGIONS[c].ground; ctx.fillRect(20 + c * 148, 120, 148, 500);
+    ctx.fillStyle = '#1b212c'; ctx.font = 'bold 13px Arial'; ctx.textAlign = 'center';
+    ctx.fillText(REGIONS[c].name.split(' ').slice(0, 2).join(' '), 94 + c * 148, 140);
+  }
+  const ax = v => 60 + v / WORLD_W * 880;
+  const ay = v => 150 + v / WORLD_H * 450;
+  ctx.strokeStyle = '#8d8578'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+  for (const [a, b] of roads) {
+    ctx.beginPath(); ctx.moveTo(ax(subs[a].x), ay(subs[a].y));
+    ctx.lineTo(ax(subs[b].x), ay(subs[b].y)); ctx.stroke();
+  }
+  for (const sub of subs) {
+    ctx.fillStyle = sub.state === 'done' ? (sub.choice === 'A' ? '#0ea5e9' : '#f59e0b')
+                  : sub.state === 'stripped' ? '#e63946' : '#fff';
+    ctx.beginPath(); ctx.arc(ax(sub.x), ay(sub.y), 17, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#1b212c'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.fillStyle = '#1b212c'; ctx.font = 'bold 13px Arial'; ctx.textAlign = 'center';
+    ctx.fillText(sub.i + 1, ax(sub.x), ay(sub.y) + 1);
+  }
+  ctx.fillStyle = '#f2b33d';
+  ctx.beginPath(); ctx.arc(ax(game.px), ay(game.py), 11, 0, TAU); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#e63946';
+  ctx.beginPath(); ctx.arc(ax(game.dante.x), ay(game.dante.y), 13, 0, TAU); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#20242c'; roundRect(950, 96, 310, 560, 16); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.font = 'bold 24px Arial';
+  ctx.fillText('6 FIELD MODULES', 976, 132);
+  MODULES.forEach((name, i) => {
+    ctx.fillStyle = i < game.modules ? '#38bdf8' : '#475569';
+    roundRect(976, 156 + i * 52, 258, 40, 10); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 15px Arial';
+    ctx.fillText((i + 1) + '  ' + name + (i < game.modules ? '  ✓' : '  LOCKED'), 990, 177 + i * 52);
+  });
+  ctx.font = 'bold 19px Arial'; ctx.fillStyle = '#ffd166';
+  ctx.fillText('18 SUBSTATIONS', 976, 500);
+  ctx.fillText('4 ENDINGS', 976, 536);
+  ctx.fillStyle = '#cbd5e1'; ctx.font = '16px Arial';
+  ctx.fillText('Whole Network · Kind Peace', 976, 570);
+  ctx.fillText('Split Basin · Harvester Wins', 976, 598);
+  paintHud(game.resolved + '/18');
+}
+
+function frame() {
+  game.tick++;
+  if (leverCooldown > 0) leverCooldown--;
+  if (game.messageTicks > 0) game.messageTicks--;
+  if (game.mode === 'play' && !game.atlas) {
+    const vx = (held.d || held.arrowright ? 1 : 0) - (held.a || held.arrowleft ? 1 : 0);
+    const vy = (held.s || held.arrowdown ? 1 : 0) - (held.w || held.arrowup ? 1 : 0);
+    const mag = Math.hypot(vx, vy);
+    if (mag) {
+      game.px += vx / mag * 6.4;
+      game.py += vy / mag * 6.4;
+      game.facing = Math.atan2(vy, vx);
+    }
+    game.px = Math.max(60, Math.min(WORLD_W - 60, game.px));
+    game.py = Math.max(60, Math.min(WORLD_H - 60, game.py));
+    const sub = currentSub();
+    if (sub) {
+      game.dante.target = sub.i;
+      const dx = sub.x - game.dante.x, dy = sub.y - game.dante.y;
+      const dd = Math.hypot(dx, dy);
+      if (dd > 520) { game.dante.x += dx / dd * 1.5; game.dante.y += dy / dd * 1.5; }
+    }
+  }
+  let tx = Math.max(0, Math.min(WORLD_W - 1778, game.px - 889));
+  let ty = Math.max(0, Math.min(WORLD_H - 922, game.py - 461));
+  if (game.shotCam) {
+    tx = Math.max(0, Math.min(WORLD_W - 1778, game.shotCam.x));
+    ty = Math.max(0, Math.min(WORLD_H - 922, game.shotCam.y));
+  }
+  game.camX += (tx - game.camX) * .18;
+  game.camY += (ty - game.camY) * .18;
+  const camX = game.camX, camY = game.camY;
+  // Wide basin camera: the world fills the frame under the slim HUD strip.
+  ctx.save(); ctx.translate(0, 56); ctx.scale(.72, .72);
+  paintBasin(camX, camY);
+  for (const sub of subs) paintSubstation(sub, camX, camY);
+  paintDante(camX, camY);
+  paintMira(camX, camY);
+  paintChoiceTags(camX, camY);
+  ctx.restore();
+  if (game.atlas) paintAtlas(); else paintHud('DANTE ' + danteDistance() + 'm');
+  if (game.mode === 'start') {
+    ctx.fillStyle = 'rgba(20,24,32,.72)'; ctx.fillRect(0, 0, 1280, 720);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffd166'; ctx.font = 'bold 92px Arial'; ctx.fillText('SALT LINE', 640, 210);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 27px Arial';
+    ctx.fillText('6 REGIONS · 18 SUBSTATIONS · 6 MODULES · 4 ENDINGS', 640, 268);
+    ctx.font = '23px Arial';
+    ctx.fillText('Reconnect every substation before DANTE strips it.', 640, 330);
+    ctx.fillText('At each lever:  A powers the outpost (+22 SOULS)  ·  B raises the detour (+220m)', 640, 372);
+    ctx.fillText('WASD walk · E throw lever · M atlas', 640, 424);
+    ctx.fillStyle = '#f59e0b'; roundRect(520, 470, 240, 64, 14); ctx.fill();
+    ctx.fillStyle = '#1b212c'; ctx.font = 'bold 30px Arial'; ctx.fillText('▶  START', 640, 504);
+  }
+  requestAnimationFrame(frame);
+}
+
+// Deterministic staging for the four proof screens, counters rising.
+const shotName = new URLSearchParams(location.search).get('shot');
+function stageShot(name) {
+  game.mode = 'play';
+  if (name === 'cover') {
+    game.step = 5; game.resolved = 5; game.souls = 96; game.power = 78; game.modules = 2;
+    for (let i = 0; i < 5; i++) { subs[i].state = 'done'; subs[i].choice = i % 2 ? 'B' : 'A'; }
+    const sub = subs[5];
+    game.px = sub.x - 190; game.py = sub.y + 150;
+    game.dante.x = sub.x - 620; game.dante.y = sub.y - 60;
+    game.shotCam = { x: sub.x - 889, y: sub.y - 430 };
+  }
+  if (name === 'consequence') {
+    game.step = 8; game.resolved = 8; game.souls = 140; game.power = 44; game.modules = 3;
+    for (let i = 0; i < 8; i++) { subs[i].state = 'done'; subs[i].choice = i === 5 ? 'B' : (i % 2 ? 'B' : 'A'); }
+    blockedRoads.add(roadKey(5, 11));
+    const sub = subs[8];
+    game.px = sub.x - 160; game.py = sub.y + 180;
+    game.dante.x = sub.x - 560; game.dante.y = sub.y - 200;
+    game.message = 'OUTPOST DARK · DETOUR RAISED · DANTE REROUTING +220m';
+    game.messageTicks = 9999;
+    game.shotCam = { x: sub.x - 889, y: sub.y - 430 };
+  }
+  if (name === 'atlas') {
+    game.step = 10; game.resolved = 10; game.souls = 182; game.power = 86; game.modules = 4;
+    game.atlas = true;
+    for (let i = 0; i < 11; i++) { subs[i].state = 'done'; subs[i].choice = i % 3 ? 'A' : 'B'; }
+    subs[12].state = 'stripped';
+    game.px = subs[11].x; game.py = subs[11].y;
+    game.dante.x = subs[12].x; game.dante.y = subs[12].y;
+  }
+  if (name === 'failure') {
+    game.step = 12; game.resolved = 11; game.souls = 204; game.power = 31; game.modules = 4;
+    for (let i = 0; i < 11; i++) { subs[i].state = 'done'; subs[i].choice = i % 3 ? 'A' : 'B'; }
+    subs[12].state = 'stripped';
+    const sub = subs[12];
+    game.px = sub.x - 300; game.py = sub.y + 260;
+    game.dante.x = sub.x - 120; game.dante.y = sub.y - 40;
+    game.message = 'S13 STRIPPED · -42 SOULS · WEST ROAD CUT — RACE TO REFLECTOR WOODS';
+    game.messageTicks = 9999;
+    game.shotCam = { x: sub.x - 889, y: sub.y - 430 };
+  }
+  game.camX = game.shotCam ? game.shotCam.x : Math.max(0, game.px - 889);
+  game.camY = game.shotCam ? game.shotCam.y : Math.max(0, game.py - 461);
+}
+if (shotName) stageShot(shotName);
+else { game.camX = Math.max(0, game.px - 889); game.camY = Math.max(0, game.py - 461); }
+
+function fitStage() {
+  const scale = shotName ? 1 : Math.min(innerWidth / 1280, innerHeight / 720);
+  document.getElementById('stage').style.transform =
+    'translate(-50%,-50%) scale(' + scale + ')';
+}
+addEventListener('resize', fitStage);
+fitStage();
+frame();
+window.__game = { S: game, G: subs, route: findRoute, solveAll: countReachable, resolve: settle };
 </script></body></html>
